@@ -172,7 +172,7 @@ const PhysicsSketch = () => {
         const ball = Matter.Bodies.circle(x, y, ballRadius, {
           restitution: 0.92,
           friction: 0.02,
-          frictionAir: 0.002,
+          frictionAir: 0.0085,
           density: 0.001,
           label: "ball",
         });

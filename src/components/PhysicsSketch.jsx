@@ -1,9 +1,13 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import p5 from "p5";
 import Matter from "matter-js";
 
 const PhysicsSketch = () => {
   const sketchRef = useRef(null);
+  const [power, setPower] = useState(60);
+  const powerRef = useRef(power);
+
+  powerRef.current = power;
 
   useEffect(() => {
     let myP5;
@@ -207,6 +211,18 @@ const PhysicsSketch = () => {
           }
 
           if (ball && pocket) {
+            const toPocketX = pocket.position.x - ball.position.x;
+            const toPocketY = pocket.position.y - ball.position.y;
+            const distToPocket = Math.hypot(toPocketX, toPocketY);
+            const dirX = toPocketX / distToPocket;
+            const dirY = toPocketY / distToPocket;
+            const velX = ball.velocity.x;
+            const velY = ball.velocity.y;
+            let cosAngle =
+              (velX * dirX + velY * dirY) / Math.hypot(velX, velY);
+            cosAngle = Math.max(-1, Math.min(1, cosAngle));
+            let actualCosAngle = (Math.acos(cosAngle)*180)/(Math.PI);
+            console.log(dirX, dirY, velX, velY, cosAngle, actualCosAngle);
             pocketedBodies.add(ball);
           }
         });
@@ -340,8 +356,6 @@ const PhysicsSketch = () => {
             y: mouseY,
           };
         }
-
-        return false;
       }
 
       function handleMouseDragged() {
@@ -351,8 +365,6 @@ const PhysicsSketch = () => {
             y: p.mouseY,
           };
         }
-
-        return false;
       }
 
       function handleMouseReleased() {
@@ -360,32 +372,21 @@ const PhysicsSketch = () => {
           return;
         }
 
-        let dx = dragStart.x - dragCurrent.x;
-        let dy = dragStart.y - dragCurrent.y;
+        const dx = selectedBall.position.x - p.mouseX;
+        const dy = selectedBall.position.y - p.mouseY;
 
-        const distance = Math.sqrt(dx * dx + dy * dy);
+        const angle = Math.atan2(dy, dx);
 
-        const maxDistance = 180;
-
-        if (distance > maxDistance) {
-          const scale = maxDistance / distance;
-
-          dx *= scale;
-          dy *= scale;
-        }
-
-        const speedScale = 0.15;
+        const shotPower = (powerRef.current / 100) * 20;
 
         Matter.Body.setVelocity(selectedBall, {
-          x: dx * speedScale,
-          y: dy * speedScale,
+          x: Math.cos(angle) * shotPower,
+          y: Math.sin(angle) * shotPower,
         });
 
         selectedBall = null;
         dragStart = null;
         dragCurrent = null;
-
-        return false;
       }
 
       p.setup = () => {
@@ -426,7 +427,39 @@ const PhysicsSketch = () => {
     };
   }, []);
 
-  return <div ref={sketchRef} className="physics-sketch" />;
+  return (
+    <div className="flex items-center justify-center gap-8 w-full">
+      <div ref={sketchRef} className="physics-sketch" />
+
+      <div className="flex flex-col items-center justify-center gap-4 bg-gray-800 rounded-xl p-5 text-white">
+        <h3 className="font-bold tracking-widest text-sm">POWER</h3>
+
+        <span className="text-2xl font-bold">{power}%</span>
+
+        <input
+          type="range"
+          min="0"
+          max="100"
+          step="1"
+          value={power}
+          onChange={(e) => setPower(Number(e.target.value))}
+          className="cursor-pointer accent-orange-500"
+          style={{
+            writingMode: "vertical-lr",
+            direction: "rtl",
+            height: "220px",
+            width: "28px",
+            touchAction: "pan-x",
+          }}
+        />
+
+        <div className="flex flex-col items-center text-xs text-gray-400 gap-1">
+          <span>MAX</span>
+          <span>MIN</span>
+        </div>
+      </div>
+    </div>
+  );
 };
 
 export default PhysicsSketch;

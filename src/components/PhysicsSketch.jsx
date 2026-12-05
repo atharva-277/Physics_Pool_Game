@@ -41,11 +41,17 @@ const PhysicsSketch = () => {
       let balls = [];
       let pockets = [];
 
-      let selectedBall = null;
-      let dragStart = null;
-      let dragCurrent = null;
+      let aimAngle = 0;
+
+      let moving = false;
+      let stillFrames = 0;
+
+      const STOP_SPEED = 0.08;
+      const STOP_FRAMES = 10;
 
       const pocketedBodies = new Set();
+
+      const MAX_ENTRY_ANGLE = 45;
 
       function initializeEngine() {
         engine = Matter.Engine.create();
@@ -194,6 +200,26 @@ const PhysicsSketch = () => {
         createBall(390, 280, COLORS.redBall);
       }
 
+      function updateMovementState() {
+        const anyBallMoving = balls.some((ball) => {
+          const speed = Math.sqrt(ball.velocity.x ** 2 + ball.velocity.y ** 2);
+
+          return speed > STOP_SPEED;
+        });
+
+        if (anyBallMoving) {
+          moving = true;
+          stillFrames = 0;
+        } else if (moving) {
+          stillFrames++;
+
+          if (stillFrames >= STOP_FRAMES) {
+            moving = false;
+            stillFrames = 0;
+          }
+        }
+      }
+
       function handleCollisions(event) {
         event.pairs.forEach((pair) => {
           const bodyA = pair.bodyA;
@@ -210,19 +236,37 @@ const PhysicsSketch = () => {
             pocket = bodyA;
           }
 
-          if (ball && pocket) {
-            const toPocketX = pocket.position.x - ball.position.x;
-            const toPocketY = pocket.position.y - ball.position.y;
-            const distToPocket = Math.hypot(toPocketX, toPocketY);
-            const dirX = toPocketX / distToPocket;
-            const dirY = toPocketY / distToPocket;
-            const velX = ball.velocity.x;
-            const velY = ball.velocity.y;
-            let cosAngle =
-              (velX * dirX + velY * dirY) / Math.hypot(velX, velY);
-            cosAngle = Math.max(-1, Math.min(1, cosAngle));
-            let actualCosAngle = (Math.acos(cosAngle)*180)/(Math.PI);
-            console.log(dirX, dirY, velX, velY, cosAngle, actualCosAngle);
+          if (!ball || !pocket) return;
+
+          if (pocketedBodies.has(ball)) return;
+
+          const toPocketX = pocket.position.x - ball.position.x;
+          const toPocketY = pocket.position.y - ball.position.y;
+
+          const distToPocket = Math.hypot(toPocketX, toPocketY);
+
+          if (distToPocket < 0.001) {
+            pocketedBodies.add(ball);
+            return;
+          }
+
+          const dirX = toPocketX / distToPocket;
+          const dirY = toPocketY / distToPocket;
+
+          const velX = ball.velocity.x;
+          const velY = ball.velocity.y;
+
+          const speed = Math.hypot(velX, velY);
+
+          if (speed < 0.05) return;
+
+          let cosAngle = (velX * dirX + velY * dirY) / speed;
+
+          cosAngle = Math.max(-1, Math.min(1, cosAngle));
+
+          const entryAngleDegrees = (Math.acos(cosAngle) * 180) / Math.PI;
+
+          if (entryAngleDegrees <= MAX_ENTRY_ANGLE) {
             pocketedBodies.add(ball);
           }
         });
@@ -233,12 +277,6 @@ const PhysicsSketch = () => {
           Matter.World.remove(world, ball);
 
           balls = balls.filter((item) => item !== ball);
-
-          if (selectedBall === ball) {
-            selectedBall = null;
-            dragStart = null;
-            dragCurrent = null;
-          }
         });
 
         pocketedBodies.clear();
@@ -307,86 +345,75 @@ const PhysicsSketch = () => {
       }
 
       function drawAimingLine() {
-        if (!selectedBall || !dragStart || !dragCurrent) {
-          return;
-        }
+        if (moving) return;
+        const cueBall = balls.find(
+          (ball) => ball.ballColor === COLORS.whiteBall,
+        );
 
-        const dx = dragStart.x - dragCurrent.x;
-        const dy = dragStart.y - dragCurrent.y;
+        if (!cueBall) return;
+
+        const { x, y } = cueBall.position;
 
         p.push();
 
-        p.stroke(255, 220);
-        p.strokeWeight(2);
-        p.drawingContext.setLineDash([8, 6]);
+        p.translate(x, y);
+        p.rotate(aimAngle + Math.PI);
 
-        p.line(
-          selectedBall.position.x,
-          selectedBall.position.y,
-          selectedBall.position.x + dx,
-          selectedBall.position.y + dy,
-        );
+        // Cue stick
+        p.stroke("#A16A3D");
+        p.strokeWeight(5);
+        p.line(ballRadius + 8, 0, ballRadius + 85, 0);
 
-        p.drawingContext.setLineDash([]);
+        // Cue tip
+        p.stroke("#D9D9D9");
+        p.strokeWeight(3);
+        p.line(ballRadius + 8, 0, ballRadius + 15, 0);
 
         p.pop();
       }
 
       function handleMousePressed() {
-        const mouseX = p.mouseX;
-        const mouseY = p.mouseY;
+        if (moving) return false;
 
-        selectedBall = balls.find((ball) => {
-          const dx = ball.position.x - mouseX;
-          const dy = ball.position.y - mouseY;
-
-          const distance = Math.sqrt(dx * dx + dy * dy);
-
-          return distance <= ballRadius + 5;
-        });
-
-        if (selectedBall) {
-          dragStart = {
-            x: mouseX,
-            y: mouseY,
-          };
-
-          dragCurrent = {
-            x: mouseX,
-            y: mouseY,
-          };
-        }
-      }
-
-      function handleMouseDragged() {
-        if (selectedBall) {
-          dragCurrent = {
-            x: p.mouseX,
-            y: p.mouseY,
-          };
-        }
-      }
-
-      function handleMouseReleased() {
-        if (!selectedBall || !dragStart || !dragCurrent) {
-          return;
+        if (
+          p.mouseX < 0 ||
+          p.mouseX > width ||
+          p.mouseY < 0 ||
+          p.mouseY > height
+        ) {
+          return false;
         }
 
-        const dx = selectedBall.position.x - p.mouseX;
-        const dy = selectedBall.position.y - p.mouseY;
+        const cueBall = balls.find(
+          (ball) => ball.ballColor === COLORS.whiteBall,
+        );
 
-        const angle = Math.atan2(dy, dx);
+        if (!cueBall) return false;
 
         const shotPower = (powerRef.current / 100) * 20;
 
-        Matter.Body.setVelocity(selectedBall, {
-          x: Math.cos(angle) * shotPower,
-          y: Math.sin(angle) * shotPower,
+        if (shotPower <= 0) return false;
+
+        Matter.Body.setVelocity(cueBall, {
+          x: Math.cos(aimAngle) * shotPower,
+          y: Math.sin(aimAngle) * shotPower,
         });
 
-        selectedBall = null;
-        dragStart = null;
-        dragCurrent = null;
+        return false;
+      }
+
+      function updateAim() {
+        if (moving) return;
+        const cueBall = balls.find(
+          (ball) => ball.ballColor === COLORS.whiteBall,
+        );
+
+        if (!cueBall) return;
+
+        const dx = p.mouseX - cueBall.position.x;
+        const dy = p.mouseY - cueBall.position.y;
+
+        aimAngle = Math.atan2(dy, dx);
       }
 
       p.setup = () => {
@@ -408,14 +435,15 @@ const PhysicsSketch = () => {
 
         removePocketedBalls();
 
+        updateMovementState();
+
         drawTable();
         drawBalls();
         drawAimingLine();
       };
 
+      p.mouseMoved = updateAim;
       p.mousePressed = handleMousePressed;
-      p.mouseDragged = handleMouseDragged;
-      p.mouseReleased = handleMouseReleased;
     };
 
     myP5 = new p5(sketch, sketchRef.current);
@@ -451,12 +479,9 @@ const PhysicsSketch = () => {
             width: "28px",
             touchAction: "pan-x",
           }}
+          onPointerDown={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.stopPropagation()}
         />
-
-        <div className="flex flex-col items-center text-xs text-gray-400 gap-1">
-          <span>MAX</span>
-          <span>MIN</span>
-        </div>
       </div>
     </div>
   );

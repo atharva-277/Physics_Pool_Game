@@ -267,6 +267,7 @@ const PhysicsSketch = () => {
           const entryAngleDegrees = (Math.acos(cosAngle) * 180) / Math.PI;
 
           if (entryAngleDegrees <= MAX_ENTRY_ANGLE) {
+            // add trajectory
             pocketedBodies.add(ball);
           }
         });

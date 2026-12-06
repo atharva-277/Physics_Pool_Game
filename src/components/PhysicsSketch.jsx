@@ -9,6 +9,12 @@ const PhysicsSketch = () => {
 
   powerRef.current = power;
 
+  const [spin, setSpin] = useState({x: 0, y: 0});
+  const spinRef = useRef(spin);
+  spinRef.current = spin;
+
+  const spinPadRef = useRef(null);
+
   useEffect(() => {
     let myP5;
 
@@ -225,6 +231,41 @@ const PhysicsSketch = () => {
           const bodyA = pair.bodyA;
           const bodyB = pair.bodyB;
 
+          // 1. Cue ball spin on ball-to-ball collision
+          // 1. Cue ball spin on ball-to-ball collision
+          if (bodyA.isBall && bodyB.isBall) {
+            const cueBall =
+              bodyA.ballColor === COLORS.whiteBall
+                ? bodyA
+                : bodyB.ballColor === COLORS.whiteBall
+                ? bodyB
+                : null;
+
+            if (cueBall && cueBall.spin) {
+              const speed = Math.hypot(cueBall.velocity.x, cueBall.velocity.y);
+              if (speed > 0.5) {
+                const angle = Math.atan2(cueBall.velocity.y, cueBall.velocity.x);
+                
+                // Follow/Draw (Y-axis): along the travel direction
+                const forwardEffect = -cueBall.spin.y * 12;
+                
+                // English / Side-spin (X-axis): perpendicular to travel direction
+                const sideEffect = cueBall.spin.x * 8;
+
+                const cos = Math.cos(angle);
+                const sin = Math.sin(angle);
+
+                Matter.Body.setVelocity(cueBall, {
+                  x: cueBall.velocity.x + (cos * forwardEffect - sin * sideEffect),
+                  y: cueBall.velocity.y + (sin * forwardEffect + cos * sideEffect),
+                });
+              }
+              cueBall.spin = null;
+            }
+            return;
+          }
+
+          // 2. Pocket collisions
           let ball = null;
           let pocket = null;
 
@@ -261,13 +302,11 @@ const PhysicsSketch = () => {
           if (speed < 0.05) return;
 
           let cosAngle = (velX * dirX + velY * dirY) / speed;
-
           cosAngle = Math.max(-1, Math.min(1, cosAngle));
 
           const entryAngleDegrees = (Math.acos(cosAngle) * 180) / Math.PI;
 
           if (entryAngleDegrees <= MAX_ENTRY_ANGLE) {
-            // add trajectory
             pocketedBodies.add(ball);
           }
         });
@@ -395,6 +434,8 @@ const PhysicsSketch = () => {
 
         if (shotPower <= 0) return false;
 
+        cueBall.spin = { ...spinRef.current };
+
         Matter.Body.setVelocity(cueBall, {
           x: Math.cos(aimAngle) * shotPower,
           y: Math.sin(aimAngle) * shotPower,
@@ -457,32 +498,122 @@ const PhysicsSketch = () => {
   }, []);
 
   return (
-    <div className="flex items-center justify-center gap-8 w-full">
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "24px", width: "100%" }}>
+      {/* Pool Table Canvas */}
       <div ref={sketchRef} className="physics-sketch" />
 
-      <div className="flex flex-col items-center justify-center gap-4 bg-gray-800 rounded-xl p-5 text-white">
-        <h3 className="font-bold tracking-widest text-sm">POWER</h3>
+      {/* Main Control Panel Container (Placed Below) */}
+      <div style={{ display: "flex", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: "24px", backgroundColor: "#1F2937", borderRadius: "12px", padding: "20px", color: "white", boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.1)" }}>
+        
+        {/* Cue Spin Circular Pad */}
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "8px", flexShrink: 0 }}>
+          <h3 style={{ fontWeight: "bold", letterSpacing: "0.1em", fontSize: "14px", margin: 0 }}>
+            CUE SPIN
+          </h3>
+          
+          <div
+            ref={spinPadRef}
+            onClick={(e) => {
+              const rect = spinPadRef.current.getBoundingClientRect();
+              const x = (e.clientX - rect.left - rect.width / 2) / (rect.width / 2);
+              const y = (e.clientY - rect.top - rect.height / 2) / (rect.height / 2);
+              const dist = Math.hypot(x, y);
+              setSpin(dist <= 1 ? { x, y } : { x: x / dist, y: y / dist });
+            }}
+            style={{
+              position: "relative",
+              width: "96px",
+              height: "96px",
+              borderRadius: "50%",
+              backgroundColor: "#F5F5F0",
+              border: "4px solid #4B5563",
+              cursor: "pointer",
+              boxShadow: "inset 0 2px 6px rgba(0,0,0,0.3)",
+            }}
+          >
+            {/* Horizontal Crosshair */}
+            <div
+              style={{
+                position: "absolute",
+                top: "50%",
+                left: 0,
+                width: "100%",
+                height: "1px",
+                backgroundColor: "#9CA3AF",
+              }}
+            />
+            {/* Vertical Crosshair */}
+            <div
+              style={{
+                position: "absolute",
+                left: "50%",
+                top: 0,
+                height: "100%",
+                width: "1px",
+                backgroundColor: "#9CA3AF",
+              }}
+            />
+            
+            {/* Red Hit Indicator Dot */}
+            <div
+              style={{
+                position: "absolute",
+                width: "14px",
+                height: "14px",
+                backgroundColor: "#EA580C",
+                borderRadius: "50%",
+                transform: "translate(-50%, -50%)",
+                pointerEvents: "none",
+                left: `calc(50% + ${spin.x * 36}px)`,
+                top: `calc(50% + ${spin.y * 36}px)`,
+              }}
+            />
+          </div>
 
-        <span className="text-2xl font-bold">{power}%</span>
+          <button
+            onClick={() => setSpin({ x: 0, y: 0 })}
+            style={{
+              backgroundColor: "#374151",
+              color: "white",
+              padding: "4px 10px",
+              fontSize: "12px",
+              borderRadius: "4px",
+              border: "none",
+              cursor: "pointer",
+              marginTop: "4px",
+            }}
+          >
+            Reset
+          </button>
+        </div>
 
-        <input
-          type="range"
-          min="0"
-          max="100"
-          step="1"
-          value={power}
-          onChange={(e) => setPower(Number(e.target.value))}
-          className="cursor-pointer accent-orange-500"
-          style={{
-            writingMode: "vertical-lr",
-            direction: "rtl",
-            height: "220px",
-            width: "28px",
-            touchAction: "pan-x",
-          }}
-          onPointerDown={(e) => e.stopPropagation()}
-          onMouseDown={(e) => e.stopPropagation()}
-        />
+        {/* Vertical Divider Line */}
+        <div style={{ width: "1px", height: "192px", backgroundColor: "#374151" }} />
+
+        {/* Power Slider */}
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "16px" }}>
+          <h3 style={{ fontWeight: "bold", letterSpacing: "0.1em", fontSize: "14px", margin: 0 }}>POWER</h3>
+          <span style={{ fontSize: "24px", fontWeight: "bold" }}>{power}%</span>
+          <input
+            type="range"
+            min="0"
+            max="100"
+            step="1"
+            value={power}
+            onChange={(e) => setPower(Number(e.target.value))}
+            className="cursor-pointer accent-orange-500"
+            style={{
+              writingMode: "vertical-lr",
+              direction: "rtl",
+              height: "160px",
+              width: "28px",
+              touchAction: "pan-x",
+            }}
+            onPointerDown={(e) => e.stopPropagation()}
+            onMouseDown={(e) => e.stopPropagation()}
+          />
+        </div>
+
       </div>
     </div>
   );

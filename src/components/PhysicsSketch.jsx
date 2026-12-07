@@ -9,7 +9,7 @@ const PhysicsSketch = () => {
 
   powerRef.current = power;
 
-  const [spin, setSpin] = useState({x: 0, y: 0});
+  const [spin, setSpin] = useState({ x: 0, y: 0 });
   const spinRef = useRef(spin);
   spinRef.current = spin;
 
@@ -82,17 +82,17 @@ const PhysicsSketch = () => {
 
       function createTable() {
         const feltLeft = 34;
-        const feltRight = width - 34; // 866
+        const feltRight = width - 34;
         const feltTop = 34;
-        const feltBottom = height - 34; // 526
+        const feltBottom = height - 34;
 
-        const middleX = TABLE.middleX; // 450
+        const middleX = TABLE.middleX;
         const wallThickness = 40;
         const halfThickness = wallThickness / 2;
-        const cornerGap = 30;
-        const middleGap = 30;
+        const cornerGap = 48;
+        const middleGap = 56;
 
-        // 1. Top-Left Rail (Bottom edge sits exactly at y = feltTop)
+        // Top-Left Rail
         const topLeftStartX = feltLeft + cornerGap;
         const topLeftEndX = middleX - middleGap / 2;
         createWall(
@@ -102,7 +102,7 @@ const PhysicsSketch = () => {
           wallThickness,
         );
 
-        // 2. Top-Right Rail (Bottom edge sits exactly at y = feltTop)
+        // Top-Right Rail
         const topRightStartX = middleX + middleGap / 2;
         const topRightEndX = feltRight - cornerGap;
         createWall(
@@ -112,7 +112,7 @@ const PhysicsSketch = () => {
           wallThickness,
         );
 
-        // 3. Bottom-Left Rail (Top edge sits exactly at y = feltBottom)
+        // Bottom-Left Rail
         createWall(
           (topLeftStartX + topLeftEndX) / 2,
           feltBottom + halfThickness,
@@ -120,7 +120,7 @@ const PhysicsSketch = () => {
           wallThickness,
         );
 
-        // 4. Bottom-Right Rail (Top edge sits exactly at y = feltBottom)
+        // Bottom-Right Rail
         createWall(
           (topRightStartX + topRightEndX) / 2,
           feltBottom + halfThickness,
@@ -128,7 +128,7 @@ const PhysicsSketch = () => {
           wallThickness,
         );
 
-        // 5. Left Rail (Right edge sits exactly at x = feltLeft)
+        // Left Rail
         const leftStartY = feltTop + cornerGap;
         const leftEndY = feltBottom - cornerGap;
         createWall(
@@ -138,7 +138,7 @@ const PhysicsSketch = () => {
           leftEndY - leftStartY,
         );
 
-        // 6. Right Rail (Left edge sits exactly at x = feltRight)
+        // Right Rail
         createWall(
           feltRight + halfThickness,
           (leftStartY + leftEndY) / 2,
@@ -157,27 +157,45 @@ const PhysicsSketch = () => {
         const midX = TABLE.middleX;
 
         const positions = [
-          { x: feltLeft, y: feltTop }, // Top-Left corner
-          { x: midX, y: feltTop }, // Top-Middle
-          { x: feltRight, y: feltTop }, // Top-Right corner
-          { x: feltLeft, y: feltBottom }, // Bottom-Left corner
-          { x: midX, y: feltBottom }, // Bottom-Middle
-          { x: feltRight, y: feltBottom }, // Bottom-Right corner
+          // Top-left
+          { x: feltLeft, y: feltTop, sx: 10, sy: 10 },
+
+          // Top-middle
+          { x: midX, y: feltTop, sx: midX, sy: 0 },
+
+          // Top-right
+          { x: feltRight, y: feltTop, sx: width - 10, sy: 10 },
+
+          // Bottom-left
+          { x: feltLeft, y: feltBottom, sx: 10, sy: height - 10 },
+
+          // Bottom-middle
+          { x: midX, y: feltBottom, sx: midX, sy: height },
+
+          // Bottom-right
+          {
+            x: feltRight,
+            y: feltBottom,
+            sx: width - 10,
+            sy: height - 10,
+          },
         ];
 
         positions.forEach((position) => {
-          const pocket = Matter.Bodies.circle(
-            position.x,
-            position.y,
-            TABLE.pocketRadius,
-            {
-              isStatic: true,
-              isSensor: true,
-              label: "pocket",
-            },
-          );
+          const pocket = Matter.Bodies.circle(position.sx, position.sy, 15, {
+            isStatic: true,
+            isSensor: true,
+            label: "pocket",
+          });
 
           pocket.isPocket = true;
+
+          // Preserve the visual location separately
+          pocket.visualPosition = {
+            x: position.x,
+            y: position.y,
+          };
+
           pockets.push(pocket);
         });
 
@@ -209,7 +227,6 @@ const PhysicsSketch = () => {
       function updateMovementState() {
         const anyBallMoving = balls.some((ball) => {
           const speed = Math.sqrt(ball.velocity.x ** 2 + ball.velocity.y ** 2);
-
           return speed > STOP_SPEED;
         });
 
@@ -232,32 +249,38 @@ const PhysicsSketch = () => {
           const bodyB = pair.bodyB;
 
           // 1. Cue ball spin on ball-to-ball collision
-          // 1. Cue ball spin on ball-to-ball collision
           if (bodyA.isBall && bodyB.isBall) {
             const cueBall =
               bodyA.ballColor === COLORS.whiteBall
                 ? bodyA
                 : bodyB.ballColor === COLORS.whiteBall
-                ? bodyB
-                : null;
+                  ? bodyB
+                  : null;
 
             if (cueBall && cueBall.spin) {
               const speed = Math.hypot(cueBall.velocity.x, cueBall.velocity.y);
               if (speed > 0.5) {
-                const angle = Math.atan2(cueBall.velocity.y, cueBall.velocity.x);
-                
-                // Follow/Draw (Y-axis): along the travel direction
-                const forwardEffect = -cueBall.spin.y * 12;
-                
-                // English / Side-spin (X-axis): perpendicular to travel direction
-                const sideEffect = cueBall.spin.x * 8;
+                // Use stored shot angle to stabilize follow/draw behavior
+                const angle =
+                  cueBall.shotAngle !== undefined
+                    ? cueBall.shotAngle
+                    : Math.atan2(cueBall.velocity.y, cueBall.velocity.x);
+
+                // Follow/Draw (Y-axis)
+                const forwardEffect = -cueBall.spin.y * 14;
+                // English / Side-spin (X-axis)
+                const sideEffect = cueBall.spin.x * 10;
 
                 const cos = Math.cos(angle);
                 const sin = Math.sin(angle);
 
                 Matter.Body.setVelocity(cueBall, {
-                  x: cueBall.velocity.x + (cos * forwardEffect - sin * sideEffect),
-                  y: cueBall.velocity.y + (sin * forwardEffect + cos * sideEffect),
+                  x:
+                    cueBall.velocity.x +
+                    (cos * forwardEffect - sin * sideEffect),
+                  y:
+                    cueBall.velocity.y +
+                    (sin * forwardEffect + cos * sideEffect),
                 });
               }
               cueBall.spin = null;
@@ -315,7 +338,6 @@ const PhysicsSketch = () => {
       function removePocketedBalls() {
         pocketedBodies.forEach((ball) => {
           Matter.World.remove(world, ball);
-
           balls = balls.filter((item) => item !== ball);
         });
 
@@ -324,7 +346,6 @@ const PhysicsSketch = () => {
 
       function drawTable() {
         p.push();
-
         p.noStroke();
         p.fill(COLORS.wood);
         p.rect(0, 0, width, height, 20);
@@ -344,23 +365,55 @@ const PhysicsSketch = () => {
         p.rect(43, 43, width - 86, height - 86, 5);
 
         drawPockets();
-
         p.pop();
       }
 
       function drawPockets() {
-        pockets.forEach((pocket) => {
-          const { x, y } = pocket.position;
+        pockets.forEach((pocket, index) => {
+          const { x, y } = pocket.visualPosition;
 
+          const isCorner = [0, 2, 3, 5].includes(index);
+
+          const angle = [
+            Math.PI / 4,
+            (3 * Math.PI) / 4,
+            -Math.PI / 4,
+            (-3 * Math.PI) / 4,
+          ][[0, 2, 3, 5].indexOf(index)];
+
+          p.push();
+          p.translate(x, y);
+
+          // Outer wooden pocket ring
           p.noStroke();
           p.fill("#33251D");
-          p.circle(x, y, 62);
+          p.circle(0, 0, 66);
 
-          p.fill(COLORS.pocket);
-          p.circle(x, y, TABLE.pocketRadius * 2);
+          // Highlight around the rim
+          p.noFill();
+          p.stroke("#A16A3D");
+          p.strokeWeight(2);
+          p.circle(0, 0, 62);
 
-          p.fill("#050505");
-          p.circle(x, y, 40);
+          // Orient the opening
+          if (isCorner) {
+            p.rotate(angle);
+          }
+
+          // Main pocket opening
+          p.noStroke();
+          p.fill("#080808");
+          p.ellipse(0, 0, isCorner ? 56 : 58, 46);
+
+          // Inner depth
+          p.fill("#020202");
+          p.ellipse(0, 0, 40, 34);
+
+          // Subtle depth highlight
+          p.fill(255, 18);
+          p.ellipse(0, -7, 22, 5);
+
+          p.pop();
         });
       }
 
@@ -369,7 +422,6 @@ const PhysicsSketch = () => {
           const { x, y } = ball.position;
 
           p.push();
-
           p.noStroke();
           p.fill(0, 70);
           p.circle(x + 3, y + 3, ballRadius * 2);
@@ -379,7 +431,6 @@ const PhysicsSketch = () => {
 
           p.fill(255, 130);
           p.circle(x - 4, y - 4, 5);
-
           p.pop();
         });
       }
@@ -395,7 +446,6 @@ const PhysicsSketch = () => {
         const { x, y } = cueBall.position;
 
         p.push();
-
         p.translate(x, y);
         p.rotate(aimAngle + Math.PI);
 
@@ -408,7 +458,6 @@ const PhysicsSketch = () => {
         p.stroke("#D9D9D9");
         p.strokeWeight(3);
         p.line(ballRadius + 8, 0, ballRadius + 15, 0);
-
         p.pop();
       }
 
@@ -435,6 +484,7 @@ const PhysicsSketch = () => {
         if (shotPower <= 0) return false;
 
         cueBall.spin = { ...spinRef.current };
+        cueBall.shotAngle = aimAngle; // Store original shot angle
 
         Matter.Body.setVelocity(cueBall, {
           x: Math.cos(aimAngle) * shotPower,
@@ -460,9 +510,7 @@ const PhysicsSketch = () => {
 
       p.setup = () => {
         const canvas = p.createCanvas(width, height);
-
         canvas.parent(sketchRef.current);
-
         p.frameRate(60);
 
         initializeEngine();
@@ -474,9 +522,7 @@ const PhysicsSketch = () => {
 
       p.draw = () => {
         Matter.Engine.update(engine, 1000 / 60);
-
         removePocketedBalls();
-
         updateMovementState();
 
         drawTable();
@@ -498,25 +544,61 @@ const PhysicsSketch = () => {
   }, []);
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "24px", width: "100%" }}>
-      {/* Pool Table Canvas */}
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: "24px",
+        width: "100%",
+      }}
+    >
       <div ref={sketchRef} className="physics-sketch" />
 
-      {/* Main Control Panel Container (Placed Below) */}
-      <div style={{ display: "flex", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: "24px", backgroundColor: "#1F2937", borderRadius: "12px", padding: "20px", color: "white", boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.1)" }}>
-        
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: "24px",
+          backgroundColor: "#1F2937",
+          borderRadius: "12px",
+          padding: "20px",
+          color: "white",
+          boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.1)",
+        }}
+      >
         {/* Cue Spin Circular Pad */}
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "8px", flexShrink: 0 }}>
-          <h3 style={{ fontWeight: "bold", letterSpacing: "0.1em", fontSize: "14px", margin: 0 }}>
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: "8px",
+            flexShrink: 0,
+          }}
+        >
+          <h3
+            style={{
+              fontWeight: "bold",
+              letterSpacing: "0.1em",
+              fontSize: "14px",
+              margin: 0,
+            }}
+          >
             CUE SPIN
           </h3>
-          
+
           <div
             ref={spinPadRef}
             onClick={(e) => {
               const rect = spinPadRef.current.getBoundingClientRect();
-              const x = (e.clientX - rect.left - rect.width / 2) / (rect.width / 2);
-              const y = (e.clientY - rect.top - rect.height / 2) / (rect.height / 2);
+              const x =
+                (e.clientX - rect.left - rect.width / 2) / (rect.width / 2);
+              const y =
+                (e.clientY - rect.top - rect.height / 2) / (rect.height / 2);
               const dist = Math.hypot(x, y);
               setSpin(dist <= 1 ? { x, y } : { x: x / dist, y: y / dist });
             }}
@@ -531,7 +613,6 @@ const PhysicsSketch = () => {
               boxShadow: "inset 0 2px 6px rgba(0,0,0,0.3)",
             }}
           >
-            {/* Horizontal Crosshair */}
             <div
               style={{
                 position: "absolute",
@@ -542,7 +623,6 @@ const PhysicsSketch = () => {
                 backgroundColor: "#9CA3AF",
               }}
             />
-            {/* Vertical Crosshair */}
             <div
               style={{
                 position: "absolute",
@@ -553,8 +633,7 @@ const PhysicsSketch = () => {
                 backgroundColor: "#9CA3AF",
               }}
             />
-            
-            {/* Red Hit Indicator Dot */}
+
             <div
               style={{
                 position: "absolute",
@@ -587,12 +666,30 @@ const PhysicsSketch = () => {
           </button>
         </div>
 
-        {/* Vertical Divider Line */}
-        <div style={{ width: "1px", height: "192px", backgroundColor: "#374151" }} />
+        <div
+          style={{ width: "1px", height: "192px", backgroundColor: "#374151" }}
+        />
 
         {/* Power Slider */}
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "16px" }}>
-          <h3 style={{ fontWeight: "bold", letterSpacing: "0.1em", fontSize: "14px", margin: 0 }}>POWER</h3>
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: "16px",
+          }}
+        >
+          <h3
+            style={{
+              fontWeight: "bold",
+              letterSpacing: "0.1em",
+              fontSize: "14px",
+              margin: 0,
+            }}
+          >
+            POWER
+          </h3>
           <span style={{ fontSize: "24px", fontWeight: "bold" }}>{power}%</span>
           <input
             type="range"
@@ -613,7 +710,6 @@ const PhysicsSketch = () => {
             onMouseDown={(e) => e.stopPropagation()}
           />
         </div>
-
       </div>
     </div>
   );

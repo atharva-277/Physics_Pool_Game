@@ -18,6 +18,11 @@ const PhysicsSketch = () => {
   useEffect(() => {
     let myP5;
 
+    const RAIL_THICKNESS = 26;
+    const CORNER_GAP = 38;
+    const MIDDLE_GAP = 36;
+    const POCKET_SENSOR_RADIUS = 15;
+
     const sketch = (p) => {
       const width = 900;
       const height = 560;
@@ -85,66 +90,48 @@ const PhysicsSketch = () => {
         const feltRight = width - 34;
         const feltTop = 34;
         const feltBottom = height - 34;
-
         const middleX = TABLE.middleX;
-        const wallThickness = 40;
-        const halfThickness = wallThickness / 2;
-        const cornerGap = 48;
-        const middleGap = 56;
+        const halfThickness = RAIL_THICKNESS / 2;
 
-        // Top-Left Rail
-        const topLeftStartX = feltLeft + cornerGap;
-        const topLeftEndX = middleX - middleGap / 2;
-        createWall(
-          (topLeftStartX + topLeftEndX) / 2,
-          feltTop - halfThickness,
-          topLeftEndX - topLeftStartX,
-          wallThickness,
-        );
+        const topLeftStartX = feltLeft + CORNER_GAP;
+        const topLeftEndX = middleX - MIDDLE_GAP / 2;
+        const topRightStartX = middleX + MIDDLE_GAP / 2;
+        const topRightEndX = feltRight - CORNER_GAP;
 
-        // Top-Right Rail
-        const topRightStartX = middleX + middleGap / 2;
-        const topRightEndX = feltRight - cornerGap;
-        createWall(
-          (topRightStartX + topRightEndX) / 2,
-          feltTop - halfThickness,
-          topRightEndX - topRightStartX,
-          wallThickness,
-        );
+        // Top & bottom rails
+        [feltTop - halfThickness, feltBottom + halfThickness].forEach((y) => {
+          createWall(
+            (topLeftStartX + topLeftEndX) / 2,
+            y,
+            topLeftEndX - topLeftStartX,
+            RAIL_THICKNESS,
+          );
+          createWall(
+            (topRightStartX + topRightEndX) / 2,
+            y,
+            topRightEndX - topRightStartX,
+            RAIL_THICKNESS,
+          );
+        });
 
-        // Bottom-Left Rail
-        createWall(
-          (topLeftStartX + topLeftEndX) / 2,
-          feltBottom + halfThickness,
-          topLeftEndX - topLeftStartX,
-          wallThickness,
-        );
+        const leftStartY = feltTop + CORNER_GAP;
+        const leftEndY = feltBottom - CORNER_GAP;
 
-        // Bottom-Right Rail
-        createWall(
-          (topRightStartX + topRightEndX) / 2,
-          feltBottom + halfThickness,
-          topRightEndX - topRightStartX,
-          wallThickness,
-        );
+        // Left & right rails
+        [feltLeft - halfThickness, feltRight + halfThickness].forEach((x) => {
+          createWall(
+            x,
+            (leftStartY + leftEndY) / 2,
+            RAIL_THICKNESS,
+            leftEndY - leftStartY,
+          );
+        });
 
-        // Left Rail
-        const leftStartY = feltTop + cornerGap;
-        const leftEndY = feltBottom - cornerGap;
-        createWall(
-          feltLeft - halfThickness,
-          (leftStartY + leftEndY) / 2,
-          wallThickness,
-          leftEndY - leftStartY,
-        );
-
-        // Right Rail
-        createWall(
-          feltRight + halfThickness,
-          (leftStartY + leftEndY) / 2,
-          wallThickness,
-          leftEndY - leftStartY,
-        );
+        // Outer perimeter backstops so balls never leave the table
+        createWall(width / 2, 4, width, 8);
+        createWall(width / 2, height - 4, width, 8);
+        createWall(4, height / 2, 8, height);
+        createWall(width - 4, height / 2, 8, height);
 
         createPockets();
       }
@@ -156,46 +143,30 @@ const PhysicsSketch = () => {
         const feltBottom = height - 34;
         const midX = TABLE.middleX;
 
+        // Sensors sit inside/behind the pocket mouth, NOT jutting onto the felt
         const positions = [
-          // Top-left
-          { x: feltLeft, y: feltTop, sx: 10, sy: 10 },
-
-          // Top-middle
-          { x: midX, y: feltTop, sx: midX, sy: 0 },
-
-          // Top-right
-          { x: feltRight, y: feltTop, sx: width - 10, sy: 10 },
-
-          // Bottom-left
-          { x: feltLeft, y: feltBottom, sx: 10, sy: height - 10 },
-
-          // Bottom-middle
-          { x: midX, y: feltBottom, sx: midX, sy: height },
-
-          // Bottom-right
+          { x: feltLeft, y: feltTop, sx: feltLeft - 4, sy: feltTop - 4 },
+          { x: midX, y: feltTop, sx: midX, sy: feltTop - 10 },
+          { x: feltRight, y: feltTop, sx: feltRight + 4, sy: feltTop - 4 },
+          { x: feltLeft, y: feltBottom, sx: feltLeft - 4, sy: feltBottom + 4 },
+          { x: midX, y: feltBottom, sx: midX, sy: feltBottom + 10 },
           {
             x: feltRight,
             y: feltBottom,
-            sx: width - 10,
-            sy: height - 10,
+            sx: feltRight + 4,
+            sy: feltBottom + 4,
           },
         ];
 
-        positions.forEach((position) => {
-          const pocket = Matter.Bodies.circle(position.sx, position.sy, 15, {
+        positions.forEach(({ x, y, sx, sy }) => {
+          const pocket = Matter.Bodies.circle(sx, sy, POCKET_SENSOR_RADIUS, {
             isStatic: true,
             isSensor: true,
             label: "pocket",
           });
 
           pocket.isPocket = true;
-
-          // Preserve the visual location separately
-          pocket.visualPosition = {
-            x: position.x,
-            y: position.y,
-          };
-
+          pocket.visualPosition = { x, y };
           pockets.push(pocket);
         });
 
@@ -220,8 +191,8 @@ const PhysicsSketch = () => {
       }
 
       function initializeBalls() {
-        createBall(320, 280, COLORS.whiteBall);
-        createBall(390, 280, COLORS.redBall);
+        createBall(330, 330, COLORS.whiteBall);
+        createBall(200, 200, COLORS.redBall);
       }
 
       function updateMovementState() {
@@ -345,73 +316,167 @@ const PhysicsSketch = () => {
       }
 
       function drawTable() {
+        const feltLeft = 34;
+        const feltRight = width - 34;
+        const feltTop = 34;
+        const feltBottom = height - 34;
+
         p.push();
+
+        // Outer wooden cabinet
         p.noStroke();
         p.fill(COLORS.wood);
-        p.rect(0, 0, width, height, 20);
+        p.rect(0, 0, width, height, 18);
 
         p.stroke(COLORS.woodHighlight);
-        p.strokeWeight(3);
+        p.strokeWeight(2.5);
         p.noFill();
-        p.rect(8, 8, width - 16, height - 16, 16);
+        p.rect(6, 6, width - 12, height - 12, 14);
 
+        // Inner rail apron behind cushions
         p.noStroke();
+        p.fill("#4A2B16");
+        p.rect(
+          feltLeft - RAIL_THICKNESS,
+          feltTop - RAIL_THICKNESS,
+          feltRight - feltLeft + RAIL_THICKNESS * 2,
+          feltBottom - feltTop + RAIL_THICKNESS * 2,
+          8,
+        );
+
+        // Green playing surface (sharp corners so pocket mouths sit cleanly on the edge)
         p.fill(COLORS.felt);
-        p.rect(34, 34, width - 68, height - 68, 8);
+        p.rect(feltLeft, feltTop, feltRight - feltLeft, feltBottom - feltTop);
 
         p.stroke(COLORS.feltHighlight);
-        p.strokeWeight(2);
+        p.strokeWeight(1.5);
         p.noFill();
-        p.rect(43, 43, width - 86, height - 86, 5);
+        p.rect(
+          feltLeft + 8,
+          feltTop + 8,
+          feltRight - feltLeft - 16,
+          feltBottom - feltTop - 16,
+        );
 
+        // Cushions sit along the rail segments, then pockets sit cleanly in the openings
+        drawCushions();
         drawPockets();
+
+        p.pop();
+      }
+
+      function drawCushions() {
+        const feltLeft = 34;
+        const feltRight = width - 34;
+        const feltTop = 34;
+        const feltBottom = height - 34;
+        const midX = TABLE.middleX;
+
+        const topLeftStart = feltLeft + CORNER_GAP;
+        const topLeftEnd = midX - MIDDLE_GAP / 2;
+        const topRightStart = midX + MIDDLE_GAP / 2;
+        const topRightEnd = feltRight - CORNER_GAP;
+
+        const leftStart = feltTop + CORNER_GAP;
+        const leftEnd = feltBottom - CORNER_GAP;
+
+        const cushionFill = "#24583B";
+        const cushionEdge = "#3A8155";
+
+        p.push();
+        p.noStroke();
+        p.fill(cushionFill);
+
+        // Top & bottom cushions
+        p.rect(
+          topLeftStart,
+          feltTop - RAIL_THICKNESS,
+          topLeftEnd - topLeftStart,
+          RAIL_THICKNESS,
+        );
+        p.rect(
+          topRightStart,
+          feltTop - RAIL_THICKNESS,
+          topRightEnd - topRightStart,
+          RAIL_THICKNESS,
+        );
+        p.rect(
+          topLeftStart,
+          feltBottom,
+          topLeftEnd - topLeftStart,
+          RAIL_THICKNESS,
+        );
+        p.rect(
+          topRightStart,
+          feltBottom,
+          topRightEnd - topRightStart,
+          RAIL_THICKNESS,
+        );
+
+        // Left & right cushions
+        p.rect(
+          feltLeft - RAIL_THICKNESS,
+          leftStart,
+          RAIL_THICKNESS,
+          leftEnd - leftStart,
+        );
+        p.rect(feltRight, leftStart, RAIL_THICKNESS, leftEnd - leftStart);
+
+        // Subtle cushion highlight along the felt-facing edge
+        p.stroke(cushionEdge);
+        p.strokeWeight(2);
+
+        // Top & bottom rail nose lines
+        p.line(topLeftStart, feltTop, topLeftEnd, feltTop);
+        p.line(topRightStart, feltTop, topRightEnd, feltTop);
+        p.line(topLeftStart, feltBottom, topLeftEnd, feltBottom);
+        p.line(topRightStart, feltBottom, topRightEnd, feltBottom);
+
+        // Left & right rail nose lines
+        p.line(feltLeft, leftStart, feltLeft, leftEnd);
+        p.line(feltRight, leftStart, feltRight, leftEnd);
+
         p.pop();
       }
 
       function drawPockets() {
-        pockets.forEach((pocket, index) => {
-          const { x, y } = pocket.visualPosition;
+        const feltLeft = 34;
+        const feltRight = width - 34;
+        const feltTop = 34;
+        const feltBottom = height - 34;
+        const midX = TABLE.middleX;
 
-          const isCorner = [0, 2, 3, 5].includes(index);
+        // Compact pocket openings seated in each rail gap without jutting onto the felt
+        const items = [
+          { x: feltLeft - 2, y: feltTop - 2, r: 22 },
+          { x: midX, y: feltTop - 6, r: 20 },
+          { x: feltRight + 2, y: feltTop - 2, r: 22 },
+          { x: feltLeft - 2, y: feltBottom + 2, r: 22 },
+          { x: midX, y: feltBottom + 6, r: 20 },
+          { x: feltRight + 2, y: feltBottom + 2, r: 22 },
+        ];
 
-          const angle = [
-            Math.PI / 4,
-            (3 * Math.PI) / 4,
-            -Math.PI / 4,
-            (-3 * Math.PI) / 4,
-          ][[0, 2, 3, 5].indexOf(index)];
-
+        items.forEach(({ x, y, r }) => {
           p.push();
           p.translate(x, y);
 
-          // Outer wooden pocket ring
+          // Outer pocket bezel
           p.noStroke();
-          p.fill("#33251D");
-          p.circle(0, 0, 66);
+          p.fill("#2B1D14");
+          p.circle(0, 0, r + 6);
 
-          // Highlight around the rim
           p.noFill();
-          p.stroke("#A16A3D");
-          p.strokeWeight(2);
-          p.circle(0, 0, 62);
+          p.stroke("#8C5830");
+          p.strokeWeight(1.5);
+          p.circle(0, 0, r + 4);
 
-          // Orient the opening
-          if (isCorner) {
-            p.rotate(angle);
-          }
-
-          // Main pocket opening
+          // Pocket well
           p.noStroke();
-          p.fill("#080808");
-          p.ellipse(0, 0, isCorner ? 56 : 58, 46);
+          p.fill("#090909");
+          p.circle(0, 0, r);
 
-          // Inner depth
           p.fill("#020202");
-          p.ellipse(0, 0, 40, 34);
-
-          // Subtle depth highlight
-          p.fill(255, 18);
-          p.ellipse(0, -7, 22, 5);
+          p.circle(0, 0, r * 0.65);
 
           p.pop();
         });

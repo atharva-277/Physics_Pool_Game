@@ -20,7 +20,7 @@
 }
 
 .simulation-section {
-  max-width: 1000px;
+  max-width: 1240px;
   margin: 0 auto;
 }
 
@@ -40,6 +40,6 @@
 
 .physics-container {
   width: 100%;
-  overflow: hidden;
+  overflow: visible;
   border-radius: 12px;
 }

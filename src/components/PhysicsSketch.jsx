@@ -13,6 +13,9 @@ const PhysicsSketch = () => {
   const spinRef = useRef(spin);
   spinRef.current = spin;
 
+  const [redBalls, setRedBalls] = useState(8);
+  const [yellowBalls, setYellowBalls] = useState(8);
+
   const spinPadRef = useRef(null);
 
   useEffect(() => {
@@ -44,6 +47,13 @@ const PhysicsSketch = () => {
         pocket: "#101010",
         whiteBall: "#F5F5F0",
         redBall: "#C83C36",
+        orangeBall: "#EA580C",
+        yellowBall: "#FACC15",
+        greenBall: "#16A34A",
+        blueBall: "#1E3A8A",
+        purpleBall: "#7C3AED",
+        pinkBall: "#DB2777",
+        blackBall: "#000000",
       };
 
       let engine;
@@ -191,8 +201,23 @@ const PhysicsSketch = () => {
       }
 
       function initializeBalls() {
-        createBall(330, 330, COLORS.whiteBall);
-        createBall(200, 200, COLORS.redBall);
+        createBall(225, 275, COLORS.whiteBall);
+        createBall(610, 275, COLORS.yellowBall);
+        createBall(632, 262, COLORS.yellowBall);
+        createBall(632, 288, COLORS.redBall);
+        createBall(654, 248, COLORS.redBall);
+        createBall(654, 275, COLORS.blackBall);
+        createBall(654, 302, COLORS.yellowBall);
+        createBall(676, 262, COLORS.redBall);
+        createBall(676, 288, COLORS.yellowBall);
+        createBall(676, 314, COLORS.redBall);
+        createBall(676, 236, COLORS.yellowBall);
+
+        createBall(698, 248, COLORS.yellowBall);
+        createBall(698, 275, COLORS.redBall);
+        createBall(698, 302, COLORS.yellowBall);
+        createBall(698, 329, COLORS.yellowBall);
+        createBall(698, 221, COLORS.redBall);
       }
 
       function updateMovementState() {
@@ -281,6 +306,11 @@ const PhysicsSketch = () => {
           const distToPocket = Math.hypot(toPocketX, toPocketY);
 
           if (distToPocket < 0.001) {
+            if(ball.ballColor === COLORS.redBall) {
+              setRedBalls((prev) => prev - 1);
+            } else if(ball.ballColor === COLORS.yellowBall) {
+              setYellowBalls((prev) => prev - 1);
+            }
             pocketedBodies.add(ball);
             return;
           }
@@ -301,6 +331,12 @@ const PhysicsSketch = () => {
           const entryAngleDegrees = (Math.acos(cosAngle) * 180) / Math.PI;
 
           if (entryAngleDegrees <= MAX_ENTRY_ANGLE) {
+            if(ball.ballColor === COLORS.redBall) {
+              setRedBalls((prev) => prev - 1);
+            } else if(ball.ballColor === COLORS.yellowBall) {
+              setYellowBalls((prev) => prev - 1);
+            }
+            
             pocketedBodies.add(ball);
           }
         });
@@ -485,15 +521,12 @@ const PhysicsSketch = () => {
       function drawBalls() {
         balls.forEach((ball) => {
           const { x, y } = ball.position;
-
           p.push();
           p.noStroke();
           p.fill(0, 70);
           p.circle(x + 3, y + 3, ballRadius * 2);
-
           p.fill(ball.ballColor);
           p.circle(x, y, ballRadius * 2);
-
           p.fill(255, 130);
           p.circle(x - 4, y - 4, 5);
           p.pop();
@@ -776,6 +809,8 @@ const PhysicsSketch = () => {
           />
         </div>
       </div>
+        <p>Red Balls: {redBalls}</p>
+        <p>Yellow Balls: {yellowBalls}</p>
     </div>
   );
 };

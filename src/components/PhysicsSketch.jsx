@@ -47,12 +47,7 @@ const PhysicsSketch = () => {
         pocket: "#101010",
         whiteBall: "#F5F5F0",
         redBall: "#C83C36",
-        orangeBall: "#EA580C",
         yellowBall: "#FACC15",
-        greenBall: "#16A34A",
-        blueBall: "#1E3A8A",
-        purpleBall: "#7C3AED",
-        pinkBall: "#DB2777",
         blackBall: "#000000",
       };
 
@@ -321,6 +316,10 @@ const PhysicsSketch = () => {
               setRedBalls((prev) => prev - 1);
             } else if (ball.ballColor === COLORS.yellowBall) {
               setYellowBalls((prev) => prev - 1);
+            } else if (ball.ballColor === COLORS.blackBall) {
+              // Handle black ball pocketed (game over logic can be added here)
+            } else if (ball.ballColor === COLORS.whiteBall) {
+              createBall(225, 275, COLORS.whiteBall);
             }
             pocketedBodies.add(ball);
             return;
@@ -346,12 +345,18 @@ const PhysicsSketch = () => {
               setRedBalls((prev) => prev - 1);
             } else if (ball.ballColor === COLORS.yellowBall) {
               setYellowBalls((prev) => prev - 1);
+            } else if (ball.ballColor === COLORS.blackBall) {
+              // Handle black ball pocketed (game over logic can be added here)
+            } else if (ball.ballColor === COLORS.whiteBall) {
+              handleBallReplacement();
+              createBall(225, 275, COLORS.whiteBall);
             }
-
             pocketedBodies.add(ball);
           }
         });
       }
+
+      function handleBallReplacement() {}
 
       function removePocketedBalls() {
         pocketedBodies.forEach((ball) => {
@@ -495,7 +500,7 @@ const PhysicsSketch = () => {
 
         // Compact pocket openings seated in each rail gap without jutting onto the felt
         const items = [
-          { x: feltLeft - 2, y: feltTop - 2, r: 22 },
+          { x: feltLeft - 5, y: feltTop - 5, r: 32 },
           { x: midX, y: feltTop - 6, r: 20 },
           { x: feltRight + 2, y: feltTop - 2, r: 22 },
           { x: feltLeft - 2, y: feltBottom + 2, r: 22 },

@@ -1,36 +1,26 @@
 import React, { useEffect, useRef, useState } from "react";
 import p5 from "p5";
 import Matter from "matter-js";
-import { usePoolGame } from "../game/usePoolGame";
-import { BALL_TYPES } from "../game/poolRules";
+import { turnHeirarchy } from "../game/turnCounter";
+
+import {
+  getPlayer1Balls,
+  getPlayer2Balls,
+  getPlayer1Color,
+  getPlayer2Color,
+} from "../game/turnCounter";
 
 const PhysicsSketch = () => {
-  const {
-    currentPlayer,
-    assignments,
-    ballInHand,
-    winner,
-    statusMessage,
-    onShotComplete,
-    consumeBallInHand,
-    resetGame,
-  } = usePoolGame();
-
-  const onShotCompleteRef = useRef(onShotComplete);
-  onShotCompleteRef.current = onShotComplete;
-
-  const consumeBallInHandRef = useRef(consumeBallInHand);
-  consumeBallInHandRef.current = consumeBallInHand;
-
-  const ballInHandRef = useRef(ballInHand);
-  ballInHandRef.current = ballInHand;
-
-  const winnerRef = useRef(winner);
-  winnerRef.current = winner;
-
   const sketchRef = useRef(null);
   const [power, setPower] = useState(60);
   const powerRef = useRef(power);
+
+  const BALL_TYPES = {
+    WHITE: "white",
+    RED: "red",
+    YELLOW: "yellow",
+    BLACK: "black",
+  };
 
   powerRef.current = power;
 
@@ -39,6 +29,9 @@ const PhysicsSketch = () => {
   spinRef.current = spin;
 
   const spinPadRef = useRef(null);
+
+  let ballsMade = [];
+  let shouldUpdateTurn = false;
 
   useEffect(() => {
     let myP5;
@@ -269,7 +262,16 @@ const PhysicsSketch = () => {
           return;
         }
 
-        if (!moving) return;
+        if (!moving) {
+          shouldUpdateTurn = true;
+          return;
+        }
+
+        if (shouldUpdateTurn) {
+          turnHeirarchy(ballsMade);
+          ballsMade = [];
+          shouldUpdateTurn = false;
+        }
 
         stillFrames++;
         if (stillFrames < STOP_FRAMES) return;
@@ -278,25 +280,7 @@ const PhysicsSketch = () => {
         stillFrames = 0;
 
         if (!currentShot) return;
-
-        const completed = currentShot;
         currentShot = null;
-
-        const scratched = completed.pocketedColors.includes(BALL_TYPES.WHITE);
-        const hasCueBall = balls.some((b) => b.ballColor === COLORS.whiteBall);
-        if (scratched && !hasCueBall) {
-          createBall(225, 275, COLORS.whiteBall);
-        }
-
-        onShotCompleteRef.current(completed);
-      }
-
-      function getBallRuleType(ballColor) {
-        if (ballColor === COLORS.whiteBall) return BALL_TYPES.WHITE;
-        if (ballColor === COLORS.redBall) return BALL_TYPES.RED;
-        if (ballColor === COLORS.yellowBall) return BALL_TYPES.YELLOW;
-        if (ballColor === COLORS.blackBall) return BALL_TYPES.BLACK;
-        return null;
       }
 
       function handleCollisions(event) {
@@ -309,11 +293,6 @@ const PhysicsSketch = () => {
             if (!aIsWhite && !bIsWhite) return;
 
             const cueBall = aIsWhite ? bodyA : bodyB;
-            const otherBall = aIsWhite ? bodyB : bodyA;
-
-            if (currentShot && !currentShot.firstHitColor) {
-              currentShot.firstHitColor = getBallRuleType(otherBall.ballColor);
-            }
 
             if (cueBall.spin) {
               const speed = Math.hypot(cueBall.velocity.x, cueBall.velocity.y);
@@ -374,10 +353,6 @@ const PhysicsSketch = () => {
 
           if (entryAngle <= MAX_ENTRY_ANGLE) {
             pocketedBodies.add(ball);
-            const ruleType = getBallRuleType(ball.ballColor);
-            if (currentShot && ruleType) {
-              currentShot.pocketedColors.push(ruleType);
-            }
           }
         });
       }
@@ -386,8 +361,13 @@ const PhysicsSketch = () => {
         pocketedBodies.forEach((ball) => {
           Matter.World.remove(world, ball);
           balls = balls.filter((item) => item !== ball);
+          ballsMade.push(
+            ball.ballColor === COLORS.redBall
+              ? BALL_TYPES.RED
+              : BALL_TYPES.YELLOW,
+          );
+          // ballsMade.push(ball.ballColor);
         });
-
         pocketedBodies.clear();
       }
 
@@ -600,7 +580,7 @@ const PhysicsSketch = () => {
       }
 
       function handleMousePressed() {
-        if (moving || winnerRef.current) return false;
+        if (moving) return false;
 
         if (
           p.mouseX < 0 ||
@@ -631,10 +611,8 @@ const PhysicsSketch = () => {
         });
 
         startShotRecord();
-
-        if (ballInHandRef.current) {
-          consumeBallInHandRef.current();
-        }
+        moving = true;
+        stillFrames = 0;
 
         return false;
       }
@@ -895,7 +873,6 @@ const PhysicsSketch = () => {
           style={{ width: "100%", height: "1px", backgroundColor: "#374151" }}
         />
 
-        {/* Turn, Assignments & Remaining Balls */}
         <div
           style={{
             display: "flex",
@@ -904,74 +881,75 @@ const PhysicsSketch = () => {
             width: "100%",
           }}
         >
-          <div
-            style={{
-              backgroundColor: "#111827",
-              padding: "10px",
-              borderRadius: "8px",
-              borderLeft: `4px solid ${
-                currentPlayer === 1 ? "#38BDF8" : "#F472B6"
-              }`,
-            }}
-          >
-            <div style={{ fontSize: "14px", fontWeight: "bold" }}>
-              {winner
-                ? `Player ${winner} Wins`
-                : `Player ${currentPlayer}'s Turn`}
-            </div>
-            <div
-              style={{
-                fontSize: "12px",
-                lineHeight: 1.35,
-                color: ballInHand ? "#FBBF24" : "#9CA3AF",
-                marginTop: "4px",
-              }}
-            >
-              {statusMessage}
-            </div>
-          </div>
-
-          {[1, 2].map((playerNum) => {
-            const assigned = assignments[playerNum];
-            const badgeColor =
-              assigned === BALL_TYPES.RED
-                ? "#C83C36"
-                : assigned === BALL_TYPES.YELLOW
-                  ? "#FACC15"
-                  : "#4B5563";
+          {[
+            {
+              playerNum: 1,
+              assigned: getPlayer1Color(),
+              ballsLeft: getPlayer1Balls(),
+            },
+            {
+              playerNum: 2,
+              assigned: getPlayer2Color(),
+              ballsLeft: getPlayer2Balls(),
+            },
+          ].map(({ playerNum, assigned, ballsLeft }) => {
+            const colorLabel =
+              assigned === null || assigned === undefined
+                ? "undecided"
+                : assigned.toUpperCase();
 
             return (
               <div
                 key={playerNum}
                 style={{
                   display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
+                  flexDirection: "column",
+                  gap: "4px",
                   fontSize: "12px",
-                  opacity: currentPlayer === playerNum ? 1 : 0.75,
                 }}
               >
-                <span>Player {playerNum}</span>
-                <span
+                <div
                   style={{
-                    display: "inline-flex",
+                    display: "flex",
                     alignItems: "center",
-                    gap: "6px",
-                    fontWeight: "bold",
-                    fontSize: "11px",
+                    justifyContent: "space-between",
                   }}
                 >
+                  <span>Player {playerNum}</span>
                   <span
                     style={{
-                      width: "10px",
-                      height: "10px",
-                      borderRadius: "50%",
-                      backgroundColor: badgeColor,
-                      display: "inline-block",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "6px",
+                      fontWeight: "bold",
+                      fontSize: "11px",
                     }}
-                  />
-                  {assigned ? assigned.toUpperCase() : "UNASSIGNED"}
-                </span>
+                  >
+                    <span
+                      style={{
+                        width: "10px",
+                        height: "10px",
+                        borderRadius: "50%",
+                        backgroundColor: "#000000",
+                        display: "inline-block",
+                      }}
+                    />
+                    {colorLabel}
+                  </span>
+                </div>
+
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    fontSize: "11px",
+                    color: "#9CA3AF",
+                  }}
+                >
+                  <span>Balls Left</span>
+                  <span>{ballsLeft}</span>
+                </div>
               </div>
             );
           })}

@@ -1,8 +1,33 @@
 import React, { useEffect, useRef, useState } from "react";
 import p5 from "p5";
 import Matter from "matter-js";
+import { usePoolGame } from "../game/usePoolGame";
+import { BALL_TYPES } from "../game/poolRules";
 
 const PhysicsSketch = () => {
+  const {
+    currentPlayer,
+    assignments,
+    ballInHand,
+    winner,
+    statusMessage,
+    onShotComplete,
+    consumeBallInHand,
+    resetGame,
+  } = usePoolGame();
+
+  const onShotCompleteRef = useRef(onShotComplete);
+  onShotCompleteRef.current = onShotComplete;
+
+  const consumeBallInHandRef = useRef(consumeBallInHand);
+  consumeBallInHandRef.current = consumeBallInHand;
+
+  const ballInHandRef = useRef(ballInHand);
+  ballInHandRef.current = ballInHand;
+
+  const winnerRef = useRef(winner);
+  winnerRef.current = winner;
+
   const sketchRef = useRef(null);
   const [power, setPower] = useState(60);
   const powerRef = useRef(power);
@@ -12,9 +37,6 @@ const PhysicsSketch = () => {
   const [spin, setSpin] = useState({ x: 0, y: 0 });
   const spinRef = useRef(spin);
   spinRef.current = spin;
-
-  const [redBalls, setRedBalls] = useState(8);
-  const [yellowBalls, setYellowBalls] = useState(8);
 
   const spinPadRef = useRef(null);
 
@@ -63,7 +85,7 @@ const PhysicsSketch = () => {
       let stillFrames = 0;
 
       const STOP_SPEED = 0.08;
-      const STOP_FRAMES = 60;
+      const STOP_FRAMES = 20;
 
       const pocketedBodies = new Set();
 
@@ -200,20 +222,29 @@ const PhysicsSketch = () => {
         createBall(225, 275, COLORS.whiteBall);
         createBall(610, 275, COLORS.yellowBall);
         createBall(632, 262, COLORS.yellowBall);
-        createBall(632, 288, COLORS.redBall);
+        createBall(632, 288, COLORS.yellowBall);
         createBall(654, 248, COLORS.redBall);
         createBall(654, 275, COLORS.blackBall);
-        createBall(654, 302, COLORS.yellowBall);
+        createBall(654, 302, COLORS.redBall);
         createBall(676, 262, COLORS.redBall);
-        createBall(676, 288, COLORS.yellowBall);
-        createBall(676, 314, COLORS.redBall);
+        createBall(676, 288, COLORS.redBall);
+        createBall(676, 314, COLORS.yellowBall);
         createBall(676, 236, COLORS.yellowBall);
 
         createBall(698, 248, COLORS.yellowBall);
         createBall(698, 275, COLORS.redBall);
         createBall(698, 302, COLORS.yellowBall);
-        createBall(698, 329, COLORS.yellowBall);
+        createBall(698, 329, COLORS.redBall);
         createBall(698, 221, COLORS.redBall);
+      }
+
+      let currentShot = null;
+
+      function startShotRecord() {
+        currentShot = {
+          pocketedColors: [],
+          firstHitColor: null,
+        };
       }
 
       const SETTLE_SPEED = 0.1;
@@ -221,7 +252,8 @@ const PhysicsSketch = () => {
       function updateMovementState() {
         let anyBallMoving = false;
 
-        balls.forEach((ball) => {
+        for (let i = 0; i < balls.length; i++) {
+          const ball = balls[i];
           const speed = Math.hypot(ball.velocity.x, ball.velocity.y);
           if (speed <= SETTLE_SPEED) {
             Matter.Body.setVelocity(ball, { x: 0, y: 0 });
@@ -229,38 +261,61 @@ const PhysicsSketch = () => {
           } else if (speed > STOP_SPEED) {
             anyBallMoving = true;
           }
-        });
+        }
 
         if (anyBallMoving) {
           moving = true;
           stillFrames = 0;
-        } else if (moving) {
-          stillFrames++;
-          if (stillFrames >= STOP_FRAMES) {
-            moving = false;
-            stillFrames = 0;
-          }
+          return;
         }
+
+        if (!moving) return;
+
+        stillFrames++;
+        if (stillFrames < STOP_FRAMES) return;
+
+        moving = false;
+        stillFrames = 0;
+
+        if (!currentShot) return;
+
+        const completed = currentShot;
+        currentShot = null;
+
+        const scratched = completed.pocketedColors.includes(BALL_TYPES.WHITE);
+        const hasCueBall = balls.some((b) => b.ballColor === COLORS.whiteBall);
+        if (scratched && !hasCueBall) {
+          createBall(225, 275, COLORS.whiteBall);
+        }
+
+        onShotCompleteRef.current(completed);
+      }
+
+      function getBallRuleType(ballColor) {
+        if (ballColor === COLORS.whiteBall) return BALL_TYPES.WHITE;
+        if (ballColor === COLORS.redBall) return BALL_TYPES.RED;
+        if (ballColor === COLORS.yellowBall) return BALL_TYPES.YELLOW;
+        if (ballColor === COLORS.blackBall) return BALL_TYPES.BLACK;
+        return null;
       }
 
       function handleCollisions(event) {
         event.pairs.forEach((pair) => {
-          const bodyA = pair.bodyA;
-          const bodyB = pair.bodyB;
+          const { bodyA, bodyB } = pair;
 
-          // 1. Cue ball spin on ball-to-ball collision
           if (bodyA.isBall && bodyB.isBall) {
-            const cueBall =
-              bodyA.ballColor === COLORS.whiteBall
-                ? bodyA
-                : bodyB.ballColor === COLORS.whiteBall
-                  ? bodyB
-                  : null;
+            const aIsWhite = bodyA.ballColor === COLORS.whiteBall;
+            const bIsWhite = bodyB.ballColor === COLORS.whiteBall;
+            if (!aIsWhite && !bIsWhite) return;
 
-            const FORWARD_SPIN_SCALE = 0.35; // test range: 0.15 to 0.35
-            const SIDE_SPIN_SCALE = 0.28; // test range: 0.12 to 0.28
+            const cueBall = aIsWhite ? bodyA : bodyB;
+            const otherBall = aIsWhite ? bodyB : bodyA;
 
-            if (cueBall && cueBall.spin) {
+            if (currentShot && !currentShot.firstHitColor) {
+              currentShot.firstHitColor = getBallRuleType(otherBall.ballColor);
+            }
+
+            if (cueBall.spin) {
               const speed = Math.hypot(cueBall.velocity.x, cueBall.velocity.y);
               if (speed > 0.5) {
                 const angle =
@@ -268,11 +323,8 @@ const PhysicsSketch = () => {
                     ? cueBall.shotAngle
                     : Math.atan2(cueBall.velocity.y, cueBall.velocity.x);
 
-                // Follow/Draw (Y-axis)
-                const forwardEffect =
-                  -cueBall.spin.y * speed * FORWARD_SPIN_SCALE;
-                const sideEffect = cueBall.spin.x * speed * SIDE_SPIN_SCALE;
-
+                const forwardEffect = -cueBall.spin.y * speed * 0.35;
+                const sideEffect = cueBall.spin.x * speed * 0.28;
                 const cos = Math.cos(angle);
                 const sin = Math.sin(angle);
 
@@ -290,10 +342,8 @@ const PhysicsSketch = () => {
             return;
           }
 
-          // 2. Pocket collisions
           let ball = null;
           let pocket = null;
-
           if (bodyA.isBall && bodyB.isPocket) {
             ball = bodyA;
             pocket = bodyB;
@@ -302,61 +352,35 @@ const PhysicsSketch = () => {
             pocket = bodyA;
           }
 
-          if (!ball || !pocket) return;
-
-          if (pocketedBodies.has(ball)) return;
+          if (!ball || !pocket || pocketedBodies.has(ball)) return;
 
           const toPocketX = pocket.position.x - ball.position.x;
           const toPocketY = pocket.position.y - ball.position.y;
+          const dist = Math.hypot(toPocketX, toPocketY);
+          const speed = Math.hypot(ball.velocity.x, ball.velocity.y);
 
-          const distToPocket = Math.hypot(toPocketX, toPocketY);
+          if (speed < 0.05 || dist < 0.001) return;
 
-          if (distToPocket < 0.001) {
-            if (ball.ballColor === COLORS.redBall) {
-              setRedBalls((prev) => prev - 1);
-            } else if (ball.ballColor === COLORS.yellowBall) {
-              setYellowBalls((prev) => prev - 1);
-            } else if (ball.ballColor === COLORS.blackBall) {
-              // Handle black ball pocketed (game over logic can be added here)
-            } else if (ball.ballColor === COLORS.whiteBall) {
-              createBall(225, 275, COLORS.whiteBall);
-            }
+          const dirX = toPocketX / dist;
+          const dirY = toPocketY / dist;
+          const cosAngle = Math.max(
+            -1,
+            Math.min(
+              1,
+              (ball.velocity.x * dirX + ball.velocity.y * dirY) / speed,
+            ),
+          );
+          const entryAngle = (Math.acos(cosAngle) * 180) / Math.PI;
+
+          if (entryAngle <= MAX_ENTRY_ANGLE) {
             pocketedBodies.add(ball);
-            return;
-          }
-
-          const dirX = toPocketX / distToPocket;
-          const dirY = toPocketY / distToPocket;
-
-          const velX = ball.velocity.x;
-          const velY = ball.velocity.y;
-
-          const speed = Math.hypot(velX, velY);
-
-          if (speed < 0.05) return;
-
-          let cosAngle = (velX * dirX + velY * dirY) / speed;
-          cosAngle = Math.max(-1, Math.min(1, cosAngle));
-
-          const entryAngleDegrees = (Math.acos(cosAngle) * 180) / Math.PI;
-
-          if (entryAngleDegrees <= MAX_ENTRY_ANGLE) {
-            if (ball.ballColor === COLORS.redBall) {
-              setRedBalls((prev) => prev - 1);
-            } else if (ball.ballColor === COLORS.yellowBall) {
-              setYellowBalls((prev) => prev - 1);
-            } else if (ball.ballColor === COLORS.blackBall) {
-              // Handle black ball pocketed (game over logic can be added here)
-            } else if (ball.ballColor === COLORS.whiteBall) {
-              handleBallReplacement();
-              createBall(225, 275, COLORS.whiteBall);
+            const ruleType = getBallRuleType(ball.ballColor);
+            if (currentShot && ruleType) {
+              currentShot.pocketedColors.push(ruleType);
             }
-            pocketedBodies.add(ball);
           }
         });
       }
-
-      function handleBallReplacement() {}
 
       function removePocketedBalls() {
         pocketedBodies.forEach((ball) => {
@@ -501,11 +525,11 @@ const PhysicsSketch = () => {
         // Compact pocket openings seated in each rail gap without jutting onto the felt
         const items = [
           { x: feltLeft - 5, y: feltTop - 5, r: 32 },
-          { x: midX, y: feltTop - 6, r: 20 },
-          { x: feltRight + 2, y: feltTop - 2, r: 22 },
-          { x: feltLeft - 2, y: feltBottom + 2, r: 22 },
-          { x: midX, y: feltBottom + 6, r: 20 },
-          { x: feltRight + 2, y: feltBottom + 2, r: 22 },
+          { x: midX, y: feltTop - 11, r: 32 },
+          { x: feltRight + 7, y: feltTop - 7, r: 32 },
+          { x: feltLeft - 7, y: feltBottom + 7, r: 32 },
+          { x: midX, y: feltBottom + 11, r: 32 },
+          { x: feltRight + 7, y: feltBottom + 7, r: 32 },
         ];
 
         items.forEach(({ x, y, r }) => {
@@ -576,7 +600,7 @@ const PhysicsSketch = () => {
       }
 
       function handleMousePressed() {
-        if (moving) return false;
+        if (moving || winnerRef.current) return false;
 
         if (
           p.mouseX < 0 ||
@@ -605,6 +629,12 @@ const PhysicsSketch = () => {
           x: Math.cos(aimAngle) * shotPower,
           y: Math.sin(aimAngle) * shotPower,
         });
+
+        startShotRecord();
+
+        if (ballInHandRef.current) {
+          consumeBallInHandRef.current();
+        }
 
         return false;
       }
@@ -865,24 +895,103 @@ const PhysicsSketch = () => {
           style={{ width: "100%", height: "1px", backgroundColor: "#374151" }}
         />
 
-        {/* Remaining Ball Counts */}
+        {/* Turn, Assignments & Remaining Balls */}
         <div
           style={{
             display: "flex",
             flexDirection: "column",
-            gap: "6px",
+            gap: "10px",
             width: "100%",
-            fontSize: "13px",
           }}
         >
-          <div style={{ display: "flex", justifyContent: "space-between" }}>
-            <span style={{ color: "#FCA5A5" }}>Red Balls</span>
-            <strong>{redBalls}</strong>
+          <div
+            style={{
+              backgroundColor: "#111827",
+              padding: "10px",
+              borderRadius: "8px",
+              borderLeft: `4px solid ${
+                currentPlayer === 1 ? "#38BDF8" : "#F472B6"
+              }`,
+            }}
+          >
+            <div style={{ fontSize: "14px", fontWeight: "bold" }}>
+              {winner
+                ? `Player ${winner} Wins`
+                : `Player ${currentPlayer}'s Turn`}
+            </div>
+            <div
+              style={{
+                fontSize: "12px",
+                lineHeight: 1.35,
+                color: ballInHand ? "#FBBF24" : "#9CA3AF",
+                marginTop: "4px",
+              }}
+            >
+              {statusMessage}
+            </div>
           </div>
-          <div style={{ display: "flex", justifyContent: "space-between" }}>
-            <span style={{ color: "#FDE047" }}>Yellow Balls</span>
-            <strong>{yellowBalls}</strong>
-          </div>
+
+          {[1, 2].map((playerNum) => {
+            const assigned = assignments[playerNum];
+            const badgeColor =
+              assigned === BALL_TYPES.RED
+                ? "#C83C36"
+                : assigned === BALL_TYPES.YELLOW
+                  ? "#FACC15"
+                  : "#4B5563";
+
+            return (
+              <div
+                key={playerNum}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  fontSize: "12px",
+                  opacity: currentPlayer === playerNum ? 1 : 0.75,
+                }}
+              >
+                <span>Player {playerNum}</span>
+                <span
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "6px",
+                    fontWeight: "bold",
+                    fontSize: "11px",
+                  }}
+                >
+                  <span
+                    style={{
+                      width: "10px",
+                      height: "10px",
+                      borderRadius: "50%",
+                      backgroundColor: badgeColor,
+                      display: "inline-block",
+                    }}
+                  />
+                  {assigned ? assigned.toUpperCase() : "UNASSIGNED"}
+                </span>
+              </div>
+            );
+          })}
+
+          {/* <button
+            type="button"
+            onClick={resetGame}
+            style={{
+              backgroundColor: "#374151",
+              color: "white",
+              padding: "6px 10px",
+              fontSize: "12px",
+              borderRadius: "6px",
+              border: "none",
+              cursor: "pointer",
+              marginTop: "2px",
+            }}
+          >
+            Reset Game
+          </button> */}
         </div>
       </div>
     </div>

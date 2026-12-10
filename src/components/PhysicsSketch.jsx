@@ -18,7 +18,6 @@ const PhysicsSketch = () => {
   const powerRef = useRef(power);
   const resetTableRef = useRef(null);
 
-
   const BALL_TYPES = {
     WHITE: "white",
     RED: "red",
@@ -588,7 +587,26 @@ const PhysicsSketch = () => {
 
         const { x, y } = cueBall.position;
 
+        // Forward aiming guide line along aimAngle
+        const dirX = Math.cos(aimAngle);
+        const dirY = Math.sin(aimAngle);
+        const startDist = ballRadius + 4;
+        const maxDist = 260;
+        const step = 14;
+
         p.push();
+        p.stroke(255, 255, 255, 165);
+        p.strokeWeight(2);
+
+        for (let d = startDist; d < maxDist; d += step) {
+          const x1 = x + dirX * d;
+          const y1 = y + dirY * d;
+          const x2 = x + dirX * Math.min(d + 7, maxDist);
+          const y2 = y + dirY * Math.min(d + 7, maxDist);
+          p.line(x1, y1, x2, y2);
+        }
+
+        // Cue stick & tip drawn behind the cue ball
         p.translate(x, y);
         p.rotate(aimAngle + Math.PI);
 

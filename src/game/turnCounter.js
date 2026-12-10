@@ -117,3 +117,12 @@ function checkToAssign(ballType) {
   console.log("Player 1 color: " + player1color);
   console.log("Player 2 color: " + player2color);
 }
+
+export function resetGame() {
+  player1Count = 7;
+  player2Count = 7;
+  player1color = null;
+  player2color = null;
+  currentTurn = 1;
+  return;
+}

@@ -10,10 +10,14 @@ import {
   getPlayer2Color,
 } from "../game/turnCounter";
 
+import { resetGame } from "../game/turnCounter";
+
 const PhysicsSketch = () => {
   const sketchRef = useRef(null);
   const [power, setPower] = useState(60);
   const powerRef = useRef(power);
+  const resetTableRef = useRef(null);
+
 
   const BALL_TYPES = {
     WHITE: "white",
@@ -27,6 +31,8 @@ const PhysicsSketch = () => {
   const [spin, setSpin] = useState({ x: 0, y: 0 });
   const spinRef = useRef(spin);
   spinRef.current = spin;
+
+  const [, setTurnTick] = useState(0);
 
   const spinPadRef = useRef(null);
 
@@ -230,6 +236,25 @@ const PhysicsSketch = () => {
         createBall(698, 329, COLORS.redBall);
         createBall(698, 221, COLORS.redBall);
       }
+
+      function resetTable() {
+        console.log("Resetting table...");
+        for (let i = 0; i < balls.length; i++) {
+          Matter.World.remove(world, balls[i]);
+          Matter.Composite.remove(engine.world, balls[i]);
+        }
+        balls = [];
+        pocketedBodies.clear();
+        ballsMade.length = 0;
+        currentShot = null;
+        moving = false;
+        stillFrames = 0;
+        shouldUpdateTurn = false;
+
+        initializeBalls();
+      }
+
+      resetTableRef.current = resetTable;
 
       let currentShot = null;
 
@@ -954,9 +979,13 @@ const PhysicsSketch = () => {
             );
           })}
 
-          {/* <button
+          <button
             type="button"
-            onClick={resetGame}
+            onClick={() => {
+              resetGame();
+              resetTableRef.current();
+              setTurnTick((n) => n + 1);
+            }}
             style={{
               backgroundColor: "#374151",
               color: "white",
@@ -969,7 +998,7 @@ const PhysicsSketch = () => {
             }}
           >
             Reset Game
-          </button> */}
+          </button>
         </div>
       </div>
     </div>

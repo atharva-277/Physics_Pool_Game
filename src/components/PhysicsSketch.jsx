@@ -42,7 +42,7 @@ const PhysicsSketch = () => {
     let myP5;
 
     const RAIL_THICKNESS = 26;
-    const CORNER_GAP = 17;
+    const CORNER_GAP = 18;
     const MIDDLE_GAP = 30;
     const POCKET_SENSOR_RADIUS = 18;
 
@@ -293,6 +293,8 @@ const PhysicsSketch = () => {
 
         if (shouldUpdateTurn) {
           turnHeirarchy(ballsMade);
+          setTurnTick((n) => n + 1);
+
           ballsMade = [];
           shouldUpdateTurn = false;
         }
@@ -390,7 +392,6 @@ const PhysicsSketch = () => {
               ? BALL_TYPES.RED
               : BALL_TYPES.YELLOW,
           );
-          // ballsMade.push(ball.ballColor);
         });
         pocketedBodies.clear();
       }
@@ -718,6 +719,40 @@ const PhysicsSketch = () => {
     setSpin(dist <= 1 ? { x, y } : { x: x / dist, y: y / dist });
   };
 
+  const getCanvasPointFromClient = (
+    containerEl,
+    clientX,
+    clientY,
+    options = {},
+  ) => {
+    if (!containerEl) return null;
+
+    const rect = containerEl.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return null;
+
+    // Map DOM client coords to logical canvas coords (e.g., 900x560)
+    const scaleX = options.logicalWidth ? options.logicalWidth / rect.width : 1;
+    const scaleY = options.logicalHeight
+      ? options.logicalHeight / rect.height
+      : 1;
+
+    let x = (clientX - rect.left) * scaleX;
+    let y = (clientY - rect.top) * scaleY;
+
+    if (options.bounds) {
+      const { minX, maxX, minY, maxY } = options.bounds;
+      x = Math.max(minX, Math.min(maxX, x));
+      y = Math.max(minY, Math.min(maxY, y));
+    }
+
+    return { x, y };
+  };
+
+  const colorsHex = {
+    red: "#C83C36",
+    yellow: "#FACC15",
+  };
+
   return (
     <div
       style={{
@@ -938,7 +973,7 @@ const PhysicsSketch = () => {
           ].map(({ playerNum, assigned, ballsLeft }) => {
             const colorLabel =
               assigned === null || assigned === undefined
-                ? "undecided"
+                ? ""
                 : assigned.toUpperCase();
 
             return (
@@ -973,7 +1008,7 @@ const PhysicsSketch = () => {
                         width: "10px",
                         height: "10px",
                         borderRadius: "50%",
-                        backgroundColor: "#000000",
+                        backgroundColor: colorsHex[assigned] ?? "#9CA3AF",
                         display: "inline-block",
                       }}
                     />

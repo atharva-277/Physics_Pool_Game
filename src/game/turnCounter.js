@@ -12,7 +12,7 @@ let player1color = null;
 let player2color = null;
 let currentTurn = 1;
 
-// returns true if there is a scratch, false if not
+// returns 1 if there is a scratch, 2 if not, 3 if player1Win, 4 if player2win, 5 player1lose, 6 player2lose
 export function turnHeirarchy(ballTypes, firstColorHit) {
   let player1ColorCopy = player1color;
   let player2ColorCopy = player2color;
@@ -41,31 +41,44 @@ export function turnHeirarchy(ballTypes, firstColorHit) {
       }
     }
     for (let i = 0; i < ballTypes.length; i++) {
+      if (ballTypes[i] === BALL_TYPES.BLACK) {
+        if (player1Count <= 0) {
+          return 3;
+        } else {
+          return 4;
+        }
+      }
+    }
+    for (let i = 0; i < ballTypes.length; i++) {
       if (ballTypes[i] === BALL_TYPES.WHITE) {
         currentTurn = 2;
         console.log("Made white ball");
-        return true;
+        return 1;
       }
     }
     if (firstColorHit === null) {
       currentTurn = 2;
-      return true;
+      return 1;
     }
     if (player1ColorCopy !== null) {
       if (convertColor(firstColorHit) !== player1color) {
         currentTurn = 2;
         console.log("missed your own balls");
-        return true;
+        return 1;
+      }
+    } else {
+      if (convertColor(firstColorHit) === BALL_TYPES.BLACK) {
+        currentTurn = 2;
+        return 1;
       }
     }
     if (!isOwnPocketed) {
       currentTurn = 2;
       console.log("No own balls pocketed, switching turn to player 2");
     }
-
     console.log("Player 1 count: " + player1Count);
     console.log("Player 2 count: " + player2Count);
-    return false;
+    return 2;
   } else {
     if (ballTypes.length === 0) {
       currentTurn = 1;
@@ -91,31 +104,45 @@ export function turnHeirarchy(ballTypes, firstColorHit) {
       }
     }
     for (let i = 0; i < ballTypes.length; i++) {
+      if (ballTypes[i] === BALL_TYPES.BLACK) {
+        if (player2Count <= 0) {
+          return 4;
+        } else {
+          return 6;
+        }
+      }
+    }
+    for (let i = 0; i < ballTypes.length; i++) {
       if (ballTypes[i] === BALL_TYPES.WHITE) {
         currentTurn = 1;
         console.log("Made white ball");
-        return true;
+        return 1;
       }
     }
     if (firstColorHit === null) {
       currentTurn = 1;
-      return true;
+      return 1;
     }
     if (player2ColorCopy !== null) {
       if (convertColor(firstColorHit) !== player2color) {
         currentTurn = 1;
         console.log("missed your own balls");
-        return true;
+        return 1;
+      }
+    } else {
+      if (convertColor(firstColorHit) === BALL_TYPES.BLACK) {
+        currentTurn = 1;
+        return 1;
       }
     }
-
     if (!isOwnPocketed) {
       currentTurn = 1;
       console.log("No own balls pocketed, switching turn to player 1");
     }
+
     console.log("Player 1 count: " + player1Count);
     console.log("Player 2 count: " + player2Count);
-    return false;
+    return 2;
   }
 }
 

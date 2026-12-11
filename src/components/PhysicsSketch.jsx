@@ -300,7 +300,7 @@ const PhysicsSketch = () => {
 
         if (shouldUpdateTurn) {
           let scratched = turnHeirarchy(ballsMade, currentShot.firstHitColor);
-          if (scratched) {
+          if (scratched === 1) {
             for (let i = 0; i < balls.length; i++) {
               if (balls[i].ballColor === COLORS.whiteBall) {
                 Matter.World.remove(world, balls[i]);
@@ -311,7 +311,18 @@ const PhysicsSketch = () => {
             createBall(225, 275, COLORS.whiteBall);
             canDragCueBall = true;
             isDraggingCueBall = false;
+          } else if (scratched === 3 || scratched === 6) {
+            console.log("player 1 win");
+            resetTable();
+            resetGame();
+            window.alert("player 1 wins");
+          } else if (scratched === 4 || scratched === 5) {
+            console.log("player 2 win");
+            resetTable();
+            resetGame();
+            window.alert("player 2 wins");
           }
+
           setTurnTick((n) => n + 1);
 
           ballsMade = [];
@@ -472,6 +483,8 @@ const PhysicsSketch = () => {
             ballsMade.push(BALL_TYPES.YELLOW);
           } else if (ball.ballColor === COLORS.whiteBall) {
             ballsMade.push(BALL_TYPES.WHITE);
+          } else if (ball.ballColor === COLORS.blackBall) {
+            ballsMade.push(BALL_TYPES.BLACK);
           }
         });
         pocketedBodies.clear();

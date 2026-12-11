@@ -102,7 +102,7 @@ const PhysicsSketch = () => {
         engine.gravity.y = 0;
 
         engine.positionIterations = 8;
-        engine.velocityIterations = 6;
+        engine.velocityIterations = 8;
       }
 
       function createWall(x, y, width, height) {

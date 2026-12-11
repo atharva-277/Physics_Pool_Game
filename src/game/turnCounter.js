@@ -62,9 +62,15 @@ export function turnHeirarchy(ballTypes, firstColorHit) {
     }
     if (player1ColorCopy !== null) {
       if (convertColor(firstColorHit) !== player1color) {
-        currentTurn = 2;
-        console.log("missed your own balls");
-        return 1;
+        if(player1Count>0){
+          currentTurn = 2;
+          console.log("missed your own balls");
+          return 1;
+        }
+        else{
+          currentTurn = 2;
+          return 2;
+        }
       }
     } else {
       if (convertColor(firstColorHit) === BALL_TYPES.BLACK) {
@@ -125,9 +131,15 @@ export function turnHeirarchy(ballTypes, firstColorHit) {
     }
     if (player2ColorCopy !== null) {
       if (convertColor(firstColorHit) !== player2color) {
-        currentTurn = 1;
-        console.log("missed your own balls");
-        return 1;
+        if(player2Count>0){
+          currentTurn = 1;
+          console.log("missed your own balls");
+          return 1;
+        }
+        else{
+          currentTurn = 1;
+          return 2;
+        }
       }
     } else {
       if (convertColor(firstColorHit) === BALL_TYPES.BLACK) {

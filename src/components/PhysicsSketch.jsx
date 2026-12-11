@@ -315,12 +315,12 @@ const PhysicsSketch = () => {
             console.log("player 1 win");
             resetTable();
             resetGame();
-            window.alert("player 1 wins");
+            window.alert("Player 1 Wins");
           } else if (scratched === 4 || scratched === 5) {
             console.log("player 2 win");
             resetTable();
             resetGame();
-            window.alert("player 2 wins");
+            window.alert("Player 2 Wins");
           }
 
           setTurnTick((n) => n + 1);

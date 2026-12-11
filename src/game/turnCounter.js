@@ -12,6 +12,7 @@ let player1color = null;
 let player2color = null;
 let currentTurn = 1;
 
+// returns true if there is a scratch, false if not
 export function turnHeirarchy(ballTypes, firstColorHit) {
   let player1ColorCopy = player1color;
   let player2ColorCopy = player2color;
@@ -19,7 +20,6 @@ export function turnHeirarchy(ballTypes, firstColorHit) {
     if (ballTypes.length === 0) {
       currentTurn = 2;
       console.log("No balls pocketed, switching turn to player 2");
-      return;
     }
     for (let i = 0; i < ballTypes.length; i++) {
       if (
@@ -44,28 +44,32 @@ export function turnHeirarchy(ballTypes, firstColorHit) {
       if (ballTypes[i] === BALL_TYPES.WHITE) {
         currentTurn = 2;
         console.log("Made white ball");
-        return;
+        return true;
       }
+    }
+    if (firstColorHit === null) {
+      currentTurn = 2;
+      return true;
     }
     if (player1ColorCopy !== null) {
       if (convertColor(firstColorHit) !== player1color) {
         currentTurn = 2;
         console.log("missed your own balls");
-        return;
+        return true;
       }
     }
-
     if (!isOwnPocketed) {
       currentTurn = 2;
       console.log("No own balls pocketed, switching turn to player 2");
     }
+
     console.log("Player 1 count: " + player1Count);
     console.log("Player 2 count: " + player2Count);
+    return false;
   } else {
     if (ballTypes.length === 0) {
       currentTurn = 1;
       console.log("No balls pocketed, switching turn to player 1");
-      return;
     }
     for (let i = 0; i < ballTypes.length; i++) {
       if (
@@ -90,14 +94,18 @@ export function turnHeirarchy(ballTypes, firstColorHit) {
       if (ballTypes[i] === BALL_TYPES.WHITE) {
         currentTurn = 1;
         console.log("Made white ball");
-        return;
+        return true;
       }
+    }
+    if (firstColorHit === null) {
+      currentTurn = 1;
+      return true;
     }
     if (player2ColorCopy !== null) {
       if (convertColor(firstColorHit) !== player2color) {
         currentTurn = 1;
         console.log("missed your own balls");
-        return;
+        return true;
       }
     }
 
@@ -107,6 +115,7 @@ export function turnHeirarchy(ballTypes, firstColorHit) {
     }
     console.log("Player 1 count: " + player1Count);
     console.log("Player 2 count: " + player2Count);
+    return false;
   }
 }
 

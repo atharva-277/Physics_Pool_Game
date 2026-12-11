@@ -299,8 +299,15 @@ const PhysicsSketch = () => {
         }
 
         if (shouldUpdateTurn) {
-          turnHeirarchy(ballsMade, currentShot.firstHitColor);
-          if (ballsMade.includes(BALL_TYPES.WHITE)) {
+          let scratched = turnHeirarchy(ballsMade, currentShot.firstHitColor);
+          if (scratched) {
+            for (let i = 0; i < balls.length; i++) {
+              if (balls[i].ballColor === COLORS.whiteBall) {
+                Matter.World.remove(world, balls[i]);
+                balls.splice(i, 1);
+                break;
+              }
+            }
             createBall(225, 275, COLORS.whiteBall);
             canDragCueBall = true;
             isDraggingCueBall = false;

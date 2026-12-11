@@ -10,6 +10,8 @@ import {
   getPlayer2Color,
 } from "../game/turnCounter";
 
+import { playerTurn } from "../game/turnCounter";
+
 import { resetGame } from "../game/turnCounter";
 
 const PhysicsSketch = () => {
@@ -81,6 +83,9 @@ const PhysicsSketch = () => {
 
       let moving = false;
       let stillFrames = 0;
+
+      let canDragCueBall = false;
+      let isDraggingCueBall = false;
 
       const STOP_SPEED = 0.08;
       const STOP_FRAMES = 20;
@@ -249,6 +254,8 @@ const PhysicsSketch = () => {
         moving = false;
         stillFrames = 0;
         shouldUpdateTurn = false;
+        canDragCueBall = false;
+        isDraggingCueBall = false;
 
         initializeBalls();
       }
@@ -292,7 +299,12 @@ const PhysicsSketch = () => {
         }
 
         if (shouldUpdateTurn) {
-          turnHeirarchy(ballsMade);
+          turnHeirarchy(ballsMade, currentShot.firstHitColor);
+          if (ballsMade.includes(BALL_TYPES.WHITE)) {
+            createBall(225, 275, COLORS.whiteBall);
+            canDragCueBall = true;
+            isDraggingCueBall = false;
+          }
           setTurnTick((n) => n + 1);
 
           ballsMade = [];
@@ -309,9 +321,69 @@ const PhysicsSketch = () => {
         currentShot = null;
       }
 
+      const feltBounds = {
+        minX: 34 + ballRadius + 2,
+        maxX: width - 34 - ballRadius - 2,
+        minY: 34 + ballRadius + 2,
+        maxY: height - 34 - ballRadius - 2,
+      };
+
+      function isSpotClearForCueBall(x, y, cueBall) {
+        for (let i = 0; i < balls.length; i++) {
+          const other = balls[i];
+          if (other === cueBall) continue;
+          const d = Math.hypot(x - other.position.x, y - other.position.y);
+          if (d < ballRadius * 2 + 1) {
+            return false;
+          }
+        }
+        return true;
+      }
+
+      function moveCueBallToCanvasPoint(x, y) {
+        const cueBall = balls.find((b) => b.ballColor === COLORS.whiteBall);
+        if (!cueBall) return false;
+
+        const clampedX = Math.max(
+          feltBounds.minX,
+          Math.min(feltBounds.maxX, x),
+        );
+        const clampedY = Math.max(
+          feltBounds.minY,
+          Math.min(feltBounds.maxY, y),
+        );
+
+        if (!isSpotClearForCueBall(clampedX, clampedY, cueBall)) {
+          return false;
+        }
+
+        Matter.Body.setPosition(cueBall, { x: clampedX, y: clampedY });
+        Matter.Body.setVelocity(cueBall, { x: 0, y: 0 });
+        Matter.Body.setAngularVelocity(cueBall, 0);
+        return true;
+      }
+
       function handleCollisions(event) {
         event.pairs.forEach((pair) => {
           const { bodyA, bodyB } = pair;
+
+          if (
+            bodyA.isBall &&
+            bodyB.isBall &&
+            currentShot &&
+            currentShot.firstHitColor === null
+          ) {
+            const aIsWhite = bodyA.ballColor === COLORS.whiteBall;
+            const bIsWhite = bodyB.ballColor === COLORS.whiteBall;
+
+            if (aIsWhite && !bIsWhite) {
+              currentShot.firstHitColor = bodyB.ballColor;
+              console.log("First hit:", currentShot.firstHitColor);
+            } else if (bIsWhite && !aIsWhite) {
+              currentShot.firstHitColor = bodyA.ballColor;
+              console.log("First hit:", currentShot.firstHitColor);
+            }
+          }
 
           if (bodyA.isBall && bodyB.isBall) {
             const aIsWhite = bodyA.ballColor === COLORS.whiteBall;
@@ -387,11 +459,13 @@ const PhysicsSketch = () => {
         pocketedBodies.forEach((ball) => {
           Matter.World.remove(world, ball);
           balls = balls.filter((item) => item !== ball);
-          ballsMade.push(
-            ball.ballColor === COLORS.redBall
-              ? BALL_TYPES.RED
-              : BALL_TYPES.YELLOW,
-          );
+          if (ball.ballColor === COLORS.redBall) {
+            ballsMade.push(BALL_TYPES.RED);
+          } else if (ball.ballColor === COLORS.yellowBall) {
+            ballsMade.push(BALL_TYPES.YELLOW);
+          } else if (ball.ballColor === COLORS.whiteBall) {
+            ballsMade.push(BALL_TYPES.WHITE);
+          }
         });
         pocketedBodies.clear();
       }
@@ -566,14 +640,34 @@ const PhysicsSketch = () => {
       function drawBalls() {
         balls.forEach((ball) => {
           const { x, y } = ball.position;
+          const isCue = ball.ballColor === COLORS.whiteBall;
+
           p.push();
+
+          if (isCue && (canDragCueBall || isDraggingCueBall)) {
+            const pulse = Math.sin(p.frameCount * 0.12) * 2;
+            const ringDiameter = ballRadius * 2 + 12 + pulse;
+
+            p.noFill();
+            const ringColor = isDraggingCueBall
+              ? p.color(56, 189, 248, 230)
+              : p.color(251, 191, 36, 195);
+
+            p.stroke(ringColor);
+            p.strokeWeight(2.5);
+            p.circle(x, y, ringDiameter);
+          }
+
           p.noStroke();
           p.fill(0, 70);
           p.circle(x + 3, y + 3, ballRadius * 2);
+
           p.fill(ball.ballColor);
           p.circle(x, y, ballRadius * 2);
+
           p.fill(255, 130);
           p.circle(x - 4, y - 4, 5);
+
           p.pop();
         });
       }
@@ -641,6 +735,19 @@ const PhysicsSketch = () => {
 
         if (!cueBall) return false;
 
+        if (canDragCueBall) {
+          const distToCue = Math.hypot(
+            p.mouseX - cueBall.position.x,
+            p.mouseY - cueBall.position.y,
+          );
+          if (distToCue <= ballRadius + 10) {
+            isDraggingCueBall = true;
+            moveCueBallToCanvasPoint(p.mouseX, p.mouseY);
+            return false;
+          }
+          return false;
+        }
+
         const MAX_SHOT_SPEED = 28;
         const shotPower = (powerRef.current / 100) * MAX_SHOT_SPEED;
 
@@ -697,7 +804,30 @@ const PhysicsSketch = () => {
         drawAimingLine();
       };
 
-      p.mouseMoved = updateAim;
+      p.mouseMoved = () => {
+        if (isDraggingCueBall) {
+          moveCueBallToCanvasPoint(p.mouseX, p.mouseY);
+          return;
+        }
+        updateAim();
+      };
+
+      p.mouseDragged = () => {
+        if (isDraggingCueBall) {
+          moveCueBallToCanvasPoint(p.mouseX, p.mouseY);
+          return false;
+        }
+      };
+
+      p.mouseReleased = () => {
+        if (isDraggingCueBall) {
+          isDraggingCueBall = false;
+          canDragCueBall = false;
+          updateAim();
+          return false;
+        }
+      };
+
       p.mousePressed = handleMousePressed;
     };
 
@@ -1031,7 +1161,6 @@ const PhysicsSketch = () => {
               </div>
             );
           })}
-
           <button
             type="button"
             onClick={() => {
@@ -1052,6 +1181,19 @@ const PhysicsSketch = () => {
           >
             Reset Game
           </button>
+          <div
+            style={{
+              fontSize: "18px",
+              fontWeight: "bold",
+              textAlign: "center",
+              padding: "10px",
+              backgroundColor: "#374151",
+              borderRadius: "8px",
+              width: "100%",
+            }}
+          >
+            Player {playerTurn()}'s Turn
+          </div>
         </div>
       </div>
     </div>

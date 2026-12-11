@@ -12,7 +12,9 @@ let player1color = null;
 let player2color = null;
 let currentTurn = 1;
 
-export function turnHeirarchy(ballTypes) {
+export function turnHeirarchy(ballTypes, firstColorHit) {
+  let player1ColorCopy = player1color;
+  let player2ColorCopy = player2color;
   if (currentTurn === 1) {
     if (ballTypes.length === 0) {
       currentTurn = 2;
@@ -38,6 +40,21 @@ export function turnHeirarchy(ballTypes) {
         }
       }
     }
+    for (let i = 0; i < ballTypes.length; i++) {
+      if (ballTypes[i] === BALL_TYPES.WHITE) {
+        currentTurn = 2;
+        console.log("Made white ball");
+        return;
+      }
+    }
+    if (player1ColorCopy !== null) {
+      if (convertColor(firstColorHit) !== player1color) {
+        currentTurn = 2;
+        console.log("missed your own balls");
+        return;
+      }
+    }
+
     if (!isOwnPocketed) {
       currentTurn = 2;
       console.log("No own balls pocketed, switching turn to player 2");
@@ -69,6 +86,21 @@ export function turnHeirarchy(ballTypes) {
         }
       }
     }
+    for (let i = 0; i < ballTypes.length; i++) {
+      if (ballTypes[i] === BALL_TYPES.WHITE) {
+        currentTurn = 1;
+        console.log("Made white ball");
+        return;
+      }
+    }
+    if (player2ColorCopy !== null) {
+      if (convertColor(firstColorHit) !== player2color) {
+        currentTurn = 1;
+        console.log("missed your own balls");
+        return;
+      }
+    }
+
     if (!isOwnPocketed) {
       currentTurn = 1;
       console.log("No own balls pocketed, switching turn to player 1");
@@ -76,6 +108,15 @@ export function turnHeirarchy(ballTypes) {
     console.log("Player 1 count: " + player1Count);
     console.log("Player 2 count: " + player2Count);
   }
+}
+
+function convertColor(color) {
+  if (color === "#C83C36") return BALL_TYPES.RED;
+  if (color === "#FACC15") return BALL_TYPES.YELLOW;
+  if (color === "#000000") return BALL_TYPES.BLACK;
+  if (color === "#F5F5F0") return BALL_TYPES.WHITE;
+
+  return null;
 }
 
 export function playerTurn() {
